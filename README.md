@@ -4,17 +4,17 @@ A unified, zero-backend chess analytics suite hosted on **GitHub Pages**. Chess 
 
 ## Modules
 
-### 1. Opening Profile (`#/opening`)
+### 1. Opening Profile (https://ahmetakif-dev.github.io/chess-hub/#/opening)
 - **Platform:** Chess.com
 - Analyze which openings earn or cost you the most rating points as White and Black.
 - Filter results by time control and pinpoint weak variations in your repertoire.
 
-### 2. Time Economy (`#/time-economy`)
+### 2. Time Economy (https://ahmetakif-dev.github.io/chess-hub/#/time-economy)
 - **Platforms:** Lichess & Chess.com
 - Discover whether you spend too much time on straightforward moves or rush critical positions.
 - Identify clock ranges where blunders and inaccuracies spike.
 
-### 3. Endgame Analyzer (`#/endgame`)
+### 3. Endgame Analyzer (https://ahmetakif-dev.github.io/chess-hub/#/endgame)
 - **Platform:** Chess.com
 - Classify your endgame types (Rook, Pawn, Minor Piece, Queen).
 - Pinpoint which endgame conversions leak the most rating points.
