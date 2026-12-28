@@ -1,0 +1,2251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chess Endgame Profile — Material Signature Analyzer</title>
+  <script>
+    (function () {
+      try {
+        if (window.self !== window.top) {
+          document.documentElement.classList.add('is-embedded');
+        }
+      } catch (e) {
+        document.documentElement.classList.add('is-embedded');
+      }
+      try {
+        var savedLang = localStorage.getItem('chess_hub_lang');
+        document.documentElement.lang = savedLang === 'tr' ? 'tr' : 'en';
+      } catch (e) {
+        document.documentElement.lang = 'en';
+      }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <style>
+    :root {
+      --bg-base: #0a0d18;
+      --surface: rgba(17, 21, 38, 0.80);
+      --surface-hover: rgba(24, 30, 54, 0.88);
+      --surface-input: rgba(11, 14, 26, 0.88);
+      --border-subtle: rgba(132, 144, 214, 0.17);
+      --border-strong: rgba(124, 131, 255, 0.36);
+      --accent-purple: #7c83ff;
+      --accent-violet: #8d7bff;
+      --win-green: #34d399;
+      --draw-gray: #8b95b0;
+      --loss-red: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      background-color: var(--bg-base);
+      overflow-x: hidden;
+    }
+
+    html.is-embedded header .pill-group {
+      display: none;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #e6ebf8;
+      background-color: var(--bg-base);
+      background-image:
+        radial-gradient(ellipse 68% 58% at 8% 12%, rgba(79, 70, 229, 0.28) 0%, rgba(56, 97, 251, 0.11) 42%, transparent 72%),
+        radial-gradient(ellipse 56% 52% at 92% 10%, rgba(124, 58, 237, 0.22) 0%, rgba(99, 102, 241, 0.08) 44%, transparent 70%),
+        radial-gradient(ellipse 60% 48% at 50% 100%, rgba(67, 56, 202, 0.16) 0%, transparent 70%);
+      background-attachment: fixed;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-display {
+      font-family: Georgia, 'Times New Roman', Cambria, serif;
+    }
+
+    .header-divider {
+      height: 2px;
+      background: linear-gradient(90deg, #7c83ff 0%, #9b7bff 42%, rgba(124, 131, 255, 0.16) 86%, transparent 100%);
+      box-shadow: 0 0 12px rgba(124, 131, 255, 0.35);
+    }
+
+    .glass-panel {
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .input-field {
+      background: var(--surface-input);
+      border: 1px solid rgba(132, 144, 214, 0.22);
+      color: #f1f5ff;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .input-field:focus {
+      outline: none;
+      border-color: var(--accent-purple);
+      box-shadow: 0 0 0 3px rgba(124, 131, 255, 0.22);
+    }
+
+    .btn-purple {
+      background: linear-gradient(135deg, #7c83ff 0%, #8f7bff 100%);
+      color: #ffffff;
+      font-weight: 600;
+      box-shadow: 0 0 20px rgba(124, 131, 255, 0.36);
+      transition: transform 0.15s ease, box-shadow 0.18s ease, filter 0.18s ease;
+    }
+
+    .btn-purple:hover:not(:disabled) {
+      filter: brightness(1.08);
+      box-shadow: 0 0 26px rgba(139, 123, 255, 0.52);
+      transform: translateY(-1px);
+    }
+
+    .btn-purple:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .btn-purple:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .pill-group {
+      background: rgba(14, 18, 33, 0.85);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .pill-btn {
+      color: #aeb8d4;
+      transition: all 0.16s ease;
+    }
+
+    .pill-btn:hover {
+      color: #ffffff;
+      background: rgba(124, 131, 255, 0.12);
+    }
+
+    .pill-btn.active-purple {
+      background: linear-gradient(135deg, #7c83ff 0%, #8f7bff 100%);
+      color: #ffffff;
+      font-weight: 600;
+      box-shadow: 0 0 14px rgba(124, 131, 255, 0.35);
+    }
+
+    .pill-btn.active-white {
+      background: #ffffff;
+      color: #0f172a;
+      font-weight: 600;
+      box-shadow: 0 0 14px rgba(255, 255, 255, 0.2);
+    }
+
+    .summary-card {
+      background: rgba(16, 20, 36, 0.82);
+      border: 1px solid var(--border-subtle);
+      position: relative;
+      overflow: visible;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .summary-card:hover {
+      border-color: rgba(124, 131, 255, 0.34);
+    }
+
+    .summary-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      border-top-left-radius: 1rem;
+      border-top-right-radius: 1rem;
+    }
+
+    .card-accent-indigo::before {
+      background: linear-gradient(90deg, #7c83ff, #60a5fa);
+    }
+
+    .card-accent-emerald::before {
+      background: linear-gradient(90deg, #34d399, #38bdf8);
+    }
+
+    .card-accent-rose::before {
+      background: linear-gradient(90deg, #f87171, #fb7185);
+    }
+
+    .piece-badge {
+      background: rgba(124, 131, 255, 0.12);
+      border: 1px solid rgba(124, 131, 255, 0.26);
+      color: #d6dcff;
+    }
+
+    .weak-badge {
+      background: rgba(248, 113, 113, 0.12);
+      border: 1px solid rgba(248, 113, 113, 0.45);
+      color: #fca5a5;
+    }
+
+    .table-row {
+      border-top: 1px solid rgba(132, 144, 214, 0.11);
+      transition: background-color 0.15s ease;
+    }
+
+    .table-row:hover {
+      background: rgba(124, 131, 255, 0.06);
+    }
+
+    .progress-track {
+      background: rgba(255, 255, 255, 0.06);
+      height: 7px;
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+    }
+
+    .tooltip-box {
+      position: relative;
+    }
+
+    .tooltip-box .tooltip-text {
+      visibility: hidden;
+      opacity: 0;
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 50%;
+      transform: translateX(-50%);
+      width: 220px;
+      max-width: calc(100vw - 40px);
+      background: #14192e;
+      border: 1px solid rgba(124, 131, 255, 0.35);
+      color: #dce3f8;
+      font-size: 11px;
+      line-height: 1.45;
+      padding: 8px 10px;
+      border-radius: 8px;
+      z-index: 40;
+      pointer-events: none;
+      transition: opacity 0.16s ease;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+    }
+
+    .tooltip-box:hover .tooltip-text,
+    .tooltip-box:focus-within .tooltip-text {
+      visibility: visible;
+      opacity: 1;
+    }
+
+    @media (max-width: 640px) {
+      .tooltip-box .tooltip-text {
+        left: 0;
+        transform: translateX(-35%);
+        width: 200px;
+      }
+    }
+
+    .table-scroll-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    @keyframes pulseBar {
+      0%, 100% { opacity: 0.45; }
+      50% { opacity: 1; }
+    }
+
+
+    .range-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: #232946;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .range-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #7c83ff 0%, #8f7bff 100%);
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 12px rgba(124, 131, 255, 0.65);
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .range-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.08);
+      box-shadow: 0 0 16px rgba(139, 123, 255, 0.85);
+    }
+
+    .range-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #7c83ff 0%, #8f7bff 100%);
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 12px rgba(124, 131, 255, 0.65);
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .subtitle-silver {
+      color: #d2d8e8;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .loading-pulse {
+      animation: pulseBar 1.2s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="px-4 py-6 sm:px-6 lg:px-8">
+  <div class="max-w-6xl mx-auto">
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+      <h1 id="appTitle" class="font-display text-2xl sm:text-4xl font-bold tracking-tight text-white min-w-0">
+        Chess Endgame Profile
+      </h1>
+
+      <div class="pill-group inline-flex p-0.5 rounded-lg shrink-0" role="group" aria-label="Language switcher">
+        <button id="langTrBtn" type="button" class="pill-btn px-2.5 py-1 rounded-md text-xs font-medium">TR</button>
+        <button id="langEnBtn" type="button" class="pill-btn active-purple px-2.5 py-1 rounded-md text-xs font-medium">EN</button>
+      </div>
+    </header>
+
+    <div class="header-divider mt-3.5 mb-4 rounded-full"></div>
+
+    <p id="appSubtitle" class="subtitle-silver text-sm sm:text-base mb-5">
+      Enter your Chess.com username to see which endgame themes earn points and which ones cost you.
+    </p>
+
+    <!-- Main Control Panel -->
+    <section class="glass-panel rounded-2xl p-4 sm:p-5">
+      <form id="analyzeForm" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+        <div class="lg:col-span-4">
+          <label id="labelUsername" for="usernameInput" class="block text-xs font-medium text-slate-300 mb-1.5">
+            Username
+          </label>
+          <input id="usernameInput" type="text" value="" autocomplete="off" spellcheck="false"
+            placeholder="e.g. hikaru"
+            class="input-field w-full px-3.5 py-2.5 rounded-xl text-sm" />
+        </div>
+
+        <div class="lg:col-span-3">
+          <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-1.5">
+              <label id="labelGameLimit" for="gameLimitInput" class="text-xs font-medium text-slate-300">
+                Game limit
+              </label>
+              <span class="tooltip-box inline-flex items-center justify-center w-4 h-4 rounded-full border border-slate-600 text-[10px] text-slate-400 cursor-help">
+                i
+                <span id="tooltipGameLimit" class="tooltip-text">Maximum number of recent standard games fetched from Chess.com public archives.</span>
+              </span>
+            </div>
+            <span id="gameLimitValue" class="text-xs font-bold text-white tabular-nums">100</span>
+          </div>
+          <input id="gameLimitInput" type="range" min="20" max="500" step="10" value="100"
+            class="range-slider" />
+        </div>
+
+        <div class="lg:col-span-3">
+          <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-1.5">
+              <label id="labelMinGames" for="minGamesInput" class="text-xs font-medium text-slate-300">
+                Min games
+              </label>
+              <span class="tooltip-box inline-flex items-center justify-center w-4 h-4 rounded-full border border-slate-600 text-[10px] text-slate-400 cursor-help">
+                i
+                <span id="tooltipMinGames" class="tooltip-text">Minimum games in an endgame theme required for Best Score, Biggest Weak Spot, and weak-spot badges.</span>
+              </span>
+            </div>
+            <span id="minGamesValue" class="text-xs font-bold text-white tabular-nums">5</span>
+          </div>
+          <input id="minGamesInput" type="range" min="1" max="30" step="1" value="5"
+            class="range-slider" />
+        </div>
+
+        <div class="lg:col-span-2 flex gap-2 lg:pt-2">
+          <button id="analyzeBtn" type="submit"
+            class="btn-purple flex-1 px-4 py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 whitespace-nowrap">
+            <span id="analyzeBtnText">Analyze</span>
+          </button>
+        </div>
+      </form>
+
+      <!-- Progress / Error Banner -->
+      <div id="progressWrap" class="hidden mt-4">
+        <div class="flex items-center text-xs text-indigo-200 mb-1.5">
+          <span id="progressText">Fetching Chess.com archives...</span>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-slate-800/90 overflow-hidden">
+          <div id="progressBar" class="h-full rounded-full transition-all duration-200"
+            style="width: 0%; background: linear-gradient(90deg, #7c83ff, #a78bfa);"></div>
+        </div>
+      </div>
+
+      <div id="errorBanner" class="hidden mt-4 rounded-xl px-4 py-3 text-xs sm:text-sm bg-rose-500/10 border border-rose-400/35 text-rose-200 flex items-start justify-between gap-3">
+        <span id="errorText"></span>
+        <button id="dismissErrorBtn" type="button" class="text-rose-300 hover:text-white font-bold">&times;</button>
+      </div>
+    </section>
+
+    <!-- Results Container (hidden until analysis runs) -->
+    <div id="resultsContainer" class="hidden">
+    <!-- Status Metadata Strip -->
+    <section class="mt-4 text-xs sm:text-sm text-slate-300/90">
+      <div id="statusSummaryLine" class="flex flex-wrap items-center gap-x-2 gap-y-1"></div>
+    </section>
+
+    <!-- Top 3 Summary Cards -->
+    <section class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3.5">
+      <!-- Card 1: Most Entered Theme -->
+      <article class="summary-card card-accent-indigo rounded-2xl p-4">
+        <div class="flex items-center justify-between">
+          <span id="cardMostLabel" class="text-[11px] font-semibold tracking-wider uppercase text-slate-400">
+            MOST ENTERED THEME
+          </span>
+        </div>
+        <div class="mt-2 flex items-center gap-2.5">
+          <div id="cardMostIcon" class="piece-badge w-8 h-8 rounded-lg flex items-center justify-center shrink-0"></div>
+          <div id="cardMostTitle" class="text-base sm:text-lg font-bold text-white leading-tight truncate">—</div>
+        </div>
+        <div id="cardMostMeta" class="mt-2 text-xs text-slate-400">—</div>
+      </article>
+
+      <!-- Card 2: Best Score -->
+      <article class="summary-card card-accent-emerald rounded-2xl p-4">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-1.5">
+            <span id="cardBestLabel" class="text-[11px] font-semibold tracking-wider uppercase text-slate-400">
+              BEST SCORE
+            </span>
+            <span class="tooltip-box inline-flex items-center justify-center w-4 h-4 rounded-full border border-slate-600 text-[10px] text-slate-400 cursor-help">
+              i
+              <span id="tooltipBest" class="tooltip-text">Highest win+draw score percentage among endgame themes meeting the minimum game threshold.</span>
+            </span>
+          </div>
+        </div>
+        <div class="mt-2 flex items-center gap-2.5">
+          <div id="cardBestIcon" class="piece-badge w-8 h-8 rounded-lg flex items-center justify-center shrink-0"></div>
+          <div id="cardBestTitle" class="text-base sm:text-lg font-bold text-white leading-tight truncate">—</div>
+        </div>
+        <div id="cardBestMeta" class="mt-2 text-xs text-slate-400">—</div>
+      </article>
+
+      <!-- Card 3: Biggest Weak Spot -->
+      <article class="summary-card card-accent-rose rounded-2xl p-4">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-1.5">
+            <span id="cardWeakLabel" class="text-[11px] font-semibold tracking-wider uppercase text-slate-400">
+              BIGGEST WEAK SPOT
+            </span>
+            <span class="tooltip-box inline-flex items-center justify-center w-4 h-4 rounded-full border border-slate-600 text-[10px] text-slate-400 cursor-help">
+              i
+              <span id="tooltipWeak" class="tooltip-text">Most negative Point Impact vs 0.5 expected score among themes meeting the minimum game threshold.</span>
+            </span>
+          </div>
+        </div>
+        <div class="mt-2 flex items-center gap-2.5">
+          <div id="cardWeakIcon" class="piece-badge w-8 h-8 rounded-lg flex items-center justify-center shrink-0"></div>
+          <div id="cardWeakTitle" class="text-base sm:text-lg font-bold text-white leading-tight truncate">—</div>
+        </div>
+        <div id="cardWeakMeta" class="mt-2 text-xs text-slate-400">—</div>
+      </article>
+    </section>
+
+    <!-- Main Endgame Table -->
+    <section class="mt-5 glass-panel rounded-2xl overflow-hidden">
+      <div class="table-scroll-wrap">
+        <table class="w-full text-left border-collapse min-w-[680px]">
+          <thead>
+            <tr class="text-xs font-medium text-slate-400 bg-slate-900/40">
+              <th class="py-3.5 pl-4 pr-3 cursor-pointer hover:text-white select-none" data-sort="name">
+                <span id="colTheme">Endgame Theme</span>
+                <span class="sort-indicator ml-1 text-indigo-400" data-for="name"></span>
+              </th>
+              <th class="py-3.5 px-3 cursor-pointer hover:text-white select-none" data-sort="games">
+                <span id="colGames">Games</span>
+                <span class="sort-indicator ml-1 text-indigo-400" data-for="games">▼</span>
+              </th>
+              <th class="py-3.5 px-3 cursor-pointer hover:text-white select-none w-52" data-sort="scorePct">
+                <span id="colResults">Results</span>
+                <span class="sort-indicator ml-1 text-indigo-400" data-for="scorePct"></span>
+              </th>
+              <th class="py-3.5 px-3 cursor-pointer hover:text-white select-none text-right" data-sort="pointImpact">
+                <span id="colImpact">Point impact</span>
+                <span class="sort-indicator ml-1 text-indigo-400" data-for="pointImpact"></span>
+              </th>
+              <th class="py-3.5 pl-3 pr-5 cursor-pointer hover:text-white select-none text-right" data-sort="avgMoves">
+                <span id="colAvgMoves">Avg endgame moves</span>
+                <span class="sort-indicator ml-1 text-indigo-400" data-for="avgMoves"></span>
+              </th>
+            </tr>
+          </thead>
+          <tbody id="endgameTableBody" class="text-sm"></tbody>
+        </table>
+      </div>
+
+
+    </section>
+    </div>
+
+    <footer class="mt-7 pb-4 text-center text-xs text-slate-400/85 space-y-2">
+      <p id="disclaimerText">This tool is unofficial and is not affiliated with Lichess or Chess.com. All games are fetched directly in your browser.</p>
+      <p class="text-slate-400/90">
+        <a id="githubRepoLink" href="https://github.com/ahmetakif-dev/chess-endgame-analyzer" target="_blank" rel="noopener noreferrer" class="hover:text-indigo-300 transition underline decoration-indigo-400/35 underline-offset-4">GitHub</a>
+        <span class="mx-1.5 text-slate-600">·</span>
+        <span class="font-medium text-slate-300/90">chess-endgame-analyzer</span>
+      </p>
+    </footer>
+  </div>
+
+  <script>
+    'use strict';
+
+    // =========================================================================
+    // 1. CONSTANTS, I18N & THEME METADATA (10 CANONICAL ENDGAME CATEGORIES)
+    // =========================================================================
+    const MIN_THEME_PLY = 4;   // Minimum 2 full moves (4 ply) to qualify a theme
+    const MIN_GAME_PLY = 16;   // Pre-filter ultra-short games (< 8 full moves)
+
+    const THEME_ORDER = [
+      'pawn',
+      'rook',
+      'double_rook',
+      'queen',
+      'knight',
+      'same_color_bishop',
+      'opposite_color_bishop',
+      'minor_piece',
+      'rook_minor',
+      'asymmetric'
+    ];
+
+    const THEME_DEFS = {
+      pawn: {
+        en: 'Pawn Endgames',
+        tr: 'Piyon Oyun Sonları',
+        descEn: 'Kings and pawns only',
+        descTr: 'Sadece şahlar ve piyonlar'
+      },
+      rook: {
+        en: 'Rook Endgames',
+        tr: 'Kale Oyun Sonları',
+        descEn: 'Single rook + pawns',
+        descTr: 'Tek kale + piyonlar'
+      },
+      double_rook: {
+        en: 'Double Rook Endgames',
+        tr: 'Çift Kale Oyun Sonları',
+        descEn: 'Two rooks + pawns',
+        descTr: '2 kale + piyonlar'
+      },
+      queen: {
+        en: 'Queen Endgames',
+        tr: 'Vezir Oyun Sonları',
+        descEn: 'Queen + pawns',
+        descTr: 'Vezir + piyonlar'
+      },
+      knight: {
+        en: 'Knight Endgames',
+        tr: 'At Oyun Sonları',
+        descEn: 'Knights + pawns',
+        descTr: 'At + piyonlar'
+      },
+      same_color_bishop: {
+        en: 'Same-Colored Bishops',
+        tr: 'Fil Oyun Sonları (Aynı Renk)',
+        descEn: 'Same-color bishops + pawns',
+        descTr: 'Aynı renkli filler + piyonlar'
+      },
+      opposite_color_bishop: {
+        en: 'Opposite-Colored Bishops',
+        tr: 'Zıt Renkli Filler',
+        descEn: 'Different square-color bishops + pawns',
+        descTr: 'Farklı renkli filler + piyonlar'
+      },
+      minor_piece: {
+        en: 'Minor Piece Endgames',
+        tr: 'Hafif Taş Oyun Sonları',
+        descEn: 'Knight vs Bishop + pawns',
+        descTr: 'At vs. Fil + piyonlar'
+      },
+      rook_minor: {
+        en: 'Rook + Minor Piece',
+        tr: 'Kale + Hafif Taş Oyun Sonları',
+        descEn: 'Rook + Knight/Bishop + pawns',
+        descTr: 'Kale + At/Fil + piyonlar'
+      },
+      asymmetric: {
+        en: 'Asymmetric / Imbalanced',
+        tr: 'Asimetrik / Dengesiz Oyun Sonları',
+        descEn: 'Queen vs Rooks / Minor pieces',
+        descTr: 'Vezir vs. Kaleler / Hafif taşlar'
+      }
+    };
+
+    const I18N = {
+      en: {
+        title: 'Chess Endgame Profile',
+        subtitle: 'Enter your Chess.com username to see which endgame themes earn points and which ones cost you.',
+        diagnosticsBtn: 'Edge-Case Audit',
+        username: 'Username',
+        gameLimit: 'Game limit',
+        minGames: 'Min games',
+        analyze: 'Analyze',
+        analyzing: 'Analyzing...',
+        demo: 'Demo',
+        all: 'All',
+        white: 'White',
+        black: 'Black',
+        mostEntered: 'MOST ENTERED THEME',
+        bestScore: 'BEST SCORE',
+        biggestWeakSpot: 'BIGGEST WEAK SPOT',
+        tooltipBest: 'Highest score % among endgame themes meeting the minimum game threshold.',
+        tooltipWeak: 'Most negative Point Impact vs 0.5 expected score among themes meeting the minimum game threshold.',
+        colTheme: 'Endgame Theme',
+        colGames: 'Games',
+        colResults: 'Results',
+        colImpact: 'Point impact',
+        colAvgMoves: 'Avg endgame moves',
+        weakSpotBadge: 'Weak spot',
+        wShort: 'W',
+        dShort: 'D',
+        lShort: 'L',
+        gamesWord: 'games',
+        scoreWord: 'Score',
+        pointsLost: 'points lost',
+        noQualifying: 'Need ≥ {min} games in a theme',
+        noWeakSpot: 'No negative impact (≥ {min} games)',
+        noDataRow: 'No endgame themes matched the active filters.',
+        sampleBadge: 'Built-in Sample PGNs',
+        liveBadge: 'Chess.com Live API',
+        footnote: 'Multi-tagging active: a single game transitioning across endgames (e.g. Double Rook → Rook → Pawn) can appear in multiple themes (+1 max per theme, min 2 full moves / 4 ply).',
+        statusLine: '{user}: {total} standard games · {endgameCount} reached endgame · {skipped} skipped (variants/short)',
+        tooltipGameLimit: 'Maximum number of recent standard games fetched from Chess.com public archives.',
+        tooltipMinGames: 'Minimum games in an endgame theme required for Best Score, Biggest Weak Spot, and weak-spot badges.',
+        disclaimer: 'This tool is unofficial and is not affiliated with Lichess or Chess.com. All games are fetched directly in your browser.',
+        usernamePlaceholder: 'e.g. hikaru',
+        hardStopNote: '{count} games hard-stopped (2+ Q or 3+ R/B/N)',
+        avgScoresLabel: 'Filtered endgame score:',
+        expandedHeader: 'Sample games in this endgame theme (player-normalized signature)',
+        openGame: 'View on Chess.com ↗',
+        movesInTheme: 'moves in theme',
+        diagTitle: 'Edge-Case & Guard Rule Audit',
+        diagSubtitle: 'Live verification executed against the actual chess.js parser and HashMap/Heap pipeline.',
+        rerunAudit: 'Re-run Audit',
+        fetchingArchives: 'Fetching Chess.com archives for {user}...',
+        fetchingMonth: 'Downloading {month} ({count}/{limit} games)...',
+        parsingGames: 'Scanning material signatures ({done}/{total})...',
+        errEmptyUser: 'Please enter a Chess.com username.',
+        errNotFound: 'Chess.com user "{user}" was not found. Check the spelling and try again.',
+        errNoGames: 'No standard chess games were found in public archives for "{user}".',
+        errRateLimit: 'Chess.com API rate limit reached (HTTP 429). Please wait a moment and try again.',
+        errNetwork: 'Could not reach Chess.com Public API. Please check your internet connection or open this page directly in your browser / GitHub Pages.'
+      },
+      tr: {
+        title: 'Satranç Oyun Sonu Profili',
+        subtitle: 'Hangi oyun sonu temalarında puan kazandığınızı ve hangilerinde puan kaybettiğinizi görmek için Chess.com kullanıcı adınızı girin.',
+        diagnosticsBtn: 'Uç Durum Testi',
+        username: 'Kullanıcı adı',
+        gameLimit: 'Oyun limiti',
+        minGames: 'En az oyun',
+        analyze: 'Analiz et',
+        analyzing: 'Analiz ediliyor...',
+        demo: 'Örnek',
+        all: 'Tümü',
+        white: 'Beyaz',
+        black: 'Siyah',
+        mostEntered: 'EN ÇOK GİRİLEN TEMA',
+        bestScore: 'EN İYİ SKOR',
+        biggestWeakSpot: 'EN BÜYÜK ZAYIF NOKTA',
+        tooltipBest: 'Minimum oyun eşiğini geçen temalar arasında en yüksek skor yüzdesine sahip tema.',
+        tooltipWeak: 'Minimum oyun eşiğini geçen temalar arasında 0.5 beklenen skora göre en yüksek negatif puan etkisi.',
+        colTheme: 'Tema',
+        colGames: 'Oyun',
+        colResults: 'Sonuç',
+        colImpact: 'Puan etkisi',
+        colAvgMoves: 'Oyun sonu ort. hamle',
+        weakSpotBadge: 'Zayıf nokta',
+        wShort: 'G',
+        dShort: 'B',
+        lShort: 'M',
+        gamesWord: 'oyun',
+        scoreWord: 'Skor',
+        pointsLost: 'puan kaybı',
+        noQualifying: 'En az {min} oyun gerekli',
+        noWeakSpot: 'Negatif puan etkisi yok (≥ {min} oyun)',
+        noDataRow: 'Aktif filtrelere uyan oyun sonu teması bulunamadı.',
+        sampleBadge: 'Yerleşik Örnek PGN Verisi',
+        liveBadge: 'Chess.com Canlı API',
+        footnote: 'Çoklu etiketleme aktif: Bir oyun içinde birden fazla oyun sonu temasından geçildiyse her biri kaydedilir (tema başına maks +1 oyun, en az 2 tam hamle / 4 ply).',
+        statusLine: '{user}: {total} standart oyun · {endgameCount} oyun sonuna ulaştı · {skipped} elendi (varyant/kısa)',
+        tooltipGameLimit: 'Chess.com arşivlerinden çekilecek en güncel standart oyun sayısı.',
+        tooltipMinGames: 'En İyi Skor, En Büyük Zayıf Nokta ve zayıf nokta rozeti için gereken minimum oyun sayısı.',
+        disclaimer: 'Bu araç resmi değildir; Lichess veya Chess.com ile bağlantılı değildir. Tüm oyunlar kendi tarayıcından indirilir.',
+        usernamePlaceholder: 'ör. hikaru',
+        hardStopNote: '{count} oyunda erken tarama durduruldu (2+ Vezir veya 3+ K/F/A)',
+        avgScoresLabel: 'Filtrelenmiş oyun sonu skoru:',
+        expandedHeader: 'Bu temadaki örnek maçlar (oyuncu perspektifinden normalize taş imzası)',
+        openGame: 'Chess.com\'da Aç ↗',
+        movesInTheme: 'hamle bu temada',
+        diagTitle: 'Uç Durum ve Koruma Kuralı Denetimi',
+        diagSubtitle: 'Gerçek chess.js ayrıştırıcısı ve HashMap/Heap hattı üzerinde canlı doğrulama.',
+        rerunAudit: 'Testleri Tekrar Çalıştır',
+        fetchingArchives: '{user} için Chess.com arşivleri alınıyor...',
+        fetchingMonth: '{month} indiriliyor ({count}/{limit} oyun)...',
+        parsingGames: 'Taş imzaları taranıyor ({done}/{total})...',
+        errEmptyUser: 'Lütfen bir Chess.com kullanıcı adı girin.',
+        errNotFound: '"{user}" adlı Chess.com kullanıcısı bulunamadı. Yazımı kontrol edip tekrar deneyin.',
+        errNoGames: '"{user}" için standart satranç oyunu bulunamadı.',
+        errRateLimit: 'Chess.com API hız sınırına ulaşıldı (HTTP 429). Kısa bir süre bekleyip tekrar deneyin.',
+        errNetwork: 'Chess.com Public API\'ye ulaşılamadı. İnternet bağlantınızı kontrol edin veya sayfayı doğrudan tarayıcıda / GitHub Pages\'te açın.'
+      }
+    };
+
+    // =========================================================================
+    // 2. COMPACT SVG CHESS PIECE ICONS (REPLACING ECO BADGES PER SKILLS.MD)
+    // =========================================================================
+    function getThemeIconSvg(themeKey, size = 18) {
+      const s = size;
+      const icons = {
+        pawn: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="7" r="3.2"/><path d="M9.5 11.2h5l1.3 5.3H8.2l1.3-5.3zM6.5 18.2h11v2.2h-11z"/></svg>`,
+        rook: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.5 4h2.5v2.2h2V4h2v2.2h2V4h2.5v5l-1.5 1.5V16l1.5 2v2.4h-11V18L8 16v-5.5L6.5 9V4z"/></svg>`,
+        double_rook: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.5 6h2v1.6h1.3V6h1.4v1.6h1.3V6h2v3.6l-1 1v4.4l1 1.5v1.9h-8v-1.9l1-1.5v-4.4l-1-1V6zm9 2h2v1.6h1.3V8h1.4v1.6h1.3V8h2v3.6l-1 1v4.4l1 1.5v1.9h-8v-1.9l1-1.5v-4.4l-1-1V8z"/></svg>`,
+        queen: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="4.5" cy="7.5" r="1.5"/><circle cx="8.5" cy="5.5" r="1.5"/><circle cx="12" cy="4.8" r="1.6"/><circle cx="15.5" cy="5.5" r="1.5"/><circle cx="19.5" cy="7.5" r="1.5"/><path d="M5 9.5l3 4 1-6 3 5.5 3-5.5 1 6 3-4-2 8H7l-2-8zm1.5 9.2h11v2h-11z"/></svg>`,
+        knight: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.5 18.2h-9v2.2h9v-2.2zM9 16.8h7.5c.4-3.8-.8-7.4-2.8-9.8l.8-2.4-2.4 1.1c-1.8-.3-3.5.4-4.7 1.7L5.8 9.6l1.8 1.5 1.6-.8c.4.8.1 1.8-.6 2.5-.9.9-1.2 2.2-.8 4H9z"/></svg>`,
+        same_color_bishop: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="4.2" r="1.6"/><path d="M12 6.5c-2.6 1.8-4 4.3-4 6.8 0 1.3.5 2.4 1.4 3.2h5.2c.9-.8 1.4-1.9 1.4-3.2 0-2.5-1.4-5-4-6.8zm1.7 3.7l-2.6 2.6-1-1 2.6-2.6 1 1zM7 18.2h10v2.2H7z"/></svg>`,
+        opposite_color_bishop: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2.5" y="13.5" width="6" height="6" rx="1" fill="#e2e8f0" fill-opacity="0.9"/><rect x="15.5" y="13.5" width="6" height="6" rx="1" fill="#312e81" stroke="#a5b4fc" stroke-width="1.2"/><circle cx="12" cy="4.5" r="1.5" fill="currentColor"/><path d="M12 6.8c-2.2 1.5-3.4 3.6-3.4 5.7 0 1.1.4 2 1.1 2.7h4.6c.7-.7 1.1-1.6 1.1-2.7 0-2.1-1.2-4.2-3.4-5.7z" fill="currentColor"/></svg>`,
+        minor_piece: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="7.5" cy="5.2" r="1.3"/><path d="M7.5 7.2C5.7 8.6 4.8 10.4 4.8 12.4c0 1 .4 1.8 1 2.4h3.4c.6-.6 1-1.4 1-2.4 0-2-.9-3.8-2.7-5.2zM4.2 16.5h6.6v2H4.2z"/><path d="M13.5 16.5h6.5v2h-6.5zm1-1.4h4.8c.2-2.6-.5-5-1.9-6.6l.5-1.6-1.6.7c-1.2-.2-2.3.3-3.1 1.1l-1 1.5 1.2 1 1.1-.5c.2.6 0 1.2-.4 1.7-.6.6-.8 1.5-.5 2.7h.9z"/></svg>`,
+        rook_minor: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.5 6.5h1.8V8h1.2V6.5h1.4V8h1.2V6.5h1.8v3.4l-.9.9v4.2l.9 1.4v2h-7.4v-2l.9-1.4v-4.2l-.9-.9V6.5z"/><circle cx="17" cy="5.5" r="1.3"/><path d="M17 7.5c-1.8 1.4-2.7 3.2-2.7 5.2 0 1 .4 1.8 1 2.4h3.4c.6-.6 1-1.4 1-2.4 0-2-.9-3.8-2.7-5.2zm-3.2 9h6.4v2h-6.4z"/></svg>`,
+        asymmetric: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="7.5" r="1.1"/><circle cx="8" cy="5.8" r="1.2"/><circle cx="11" cy="7.5" r="1.1"/><path d="M4.2 9.2l2.1 2.6L8 7.6l1.7 4.2 2.1-2.6-1.3 6.2h-5L4.2 9.2zm.5 7.3h6.6v1.9H4.7z"/><path d="M14 7.5h1.6v1.4h1.1V7.5h1.2v1.4h1.1V7.5h1.6v3.1l-.8.8v3.9l.8 1.2v1.9H14v-1.9l.8-1.2v-3.9l-.8-.8V7.5z"/></svg>`
+      };
+      return icons[themeKey] || icons.pawn;
+    }
+
+    // =========================================================================
+    // 3. DATA STRUCTURE: BINARY HEAP (PRIORITY QUEUE) PER SKILLS.MD
+    // =========================================================================
+    class BinaryHeap {
+      /**
+       * @param {(a: any, b: any) => number} compareFn
+       * Positive return means `a` has higher priority than `b` (bubbles to root).
+       */
+      constructor(compareFn) {
+        this.data = [];
+        this.compare = compareFn;
+      }
+
+      size() {
+        return this.data.length;
+      }
+
+      peek() {
+        return this.data.length > 0 ? this.data[0] : null;
+      }
+
+      push(item) {
+        this.data.push(item);
+        this._bubbleUp(this.data.length - 1);
+      }
+
+      pop() {
+        if (this.data.length === 0) return null;
+        const top = this.data[0];
+        const last = this.data.pop();
+        if (this.data.length > 0) {
+          this.data[0] = last;
+          this._sinkDown(0);
+        }
+        return top;
+      }
+
+      _bubbleUp(index) {
+        while (index > 0) {
+          const parent = (index - 1) >> 1;
+          if (this.compare(this.data[index], this.data[parent]) <= 0) break;
+          [this.data[index], this.data[parent]] = [this.data[parent], this.data[index]];
+          index = parent;
+        }
+      }
+
+      _sinkDown(index) {
+        const len = this.data.length;
+        while (true) {
+          let best = index;
+          const left = (index << 1) + 1;
+          const right = left + 1;
+          if (left < len && this.compare(this.data[left], this.data[best]) > 0) best = left;
+          if (right < len && this.compare(this.data[right], this.data[best]) > 0) best = right;
+          if (best === index) break;
+          [this.data[index], this.data[best]] = [this.data[best], this.data[index]];
+          index = best;
+        }
+      }
+    }
+
+
+    // =========================================================================
+    // 3.5 RESILIENT CHESS ENGINE FACTORY (chess.js primary + MiniChess fallback)
+    // =========================================================================
+    class MiniChess {
+      constructor(fen) {
+        this._history = [];
+        this.load(fen || 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
+      }
+
+      load(fen) {
+        const parts = fen.trim().split(/\s+/);
+        const rows = parts[0].split('/');
+        this._board = Array.from({ length: 8 }, () => Array(8).fill(null));
+        for (let r = 0; r < 8; r++) {
+          let c = 0;
+          for (const ch of rows[r]) {
+            if (ch >= '1' && ch <= '8') {
+              c += parseInt(ch, 10);
+            } else {
+              const color = ch === ch.toUpperCase() ? 'w' : 'b';
+              this._board[r][c] = { type: ch.toLowerCase(), color };
+              c += 1;
+            }
+          }
+        }
+        this._turn = parts[1] === 'b' ? 'b' : 'w';
+        this._ep = parts[3] && parts[3] !== '-' ? parts[3] : null;
+        this._history = [];
+        return true;
+      }
+
+      board() {
+        return this._board;
+      }
+
+      history() {
+        return this._history.slice();
+      }
+
+      _canReach(piece, fr, fc, tr, tc, isCapture) {
+        const dr = tr - fr;
+        const dc = tc - fc;
+        const adr = Math.abs(dr);
+        const adc = Math.abs(dc);
+        const type = piece.type;
+
+        if (type === 'n') return (adr === 2 && adc === 1) || (adr === 1 && adc === 2);
+        if (type === 'k') return adr <= 1 && adc <= 1;
+
+        if (type === 'p') {
+          const dir = piece.color === 'w' ? -1 : 1;
+          if (isCapture) {
+            return dr === dir && adc === 1;
+          }
+          if (dc !== 0) return false;
+          if (dr === dir && !this._board[tr][tc]) return true;
+          const startRow = piece.color === 'w' ? 6 : 1;
+          if (fr === startRow && dr === 2 * dir && !this._board[fr + dir][fc] && !this._board[tr][tc]) {
+            return true;
+          }
+          return false;
+        }
+
+        const isDiag = adr === adc && adr > 0;
+        const isOrtho = (dr === 0 || dc === 0) && (adr + adc > 0);
+        if (type === 'b' && !isDiag) return false;
+        if (type === 'r' && !isOrtho) return false;
+        if (type === 'q' && !(isDiag || isOrtho)) return false;
+
+        const sr = dr === 0 ? 0 : dr > 0 ? 1 : -1;
+        const sc = dc === 0 ? 0 : dc > 0 ? 1 : -1;
+        let r = fr + sr;
+        let c = fc + sc;
+        while (r !== tr || c !== tc) {
+          if (this._board[r][c]) return false;
+          r += sr;
+          c += sc;
+        }
+        return true;
+      }
+
+      _isKingInCheck(color) {
+        let kr = -1, kc = -1;
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = this._board[r][c];
+            if (p && p.color === color && p.type === 'k') { kr = r; kc = c; break; }
+          }
+        }
+        if (kr === -1) return false;
+        const opp = color === 'w' ? 'b' : 'w';
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = this._board[r][c];
+            if (p && p.color === opp && this._canReach(p, r, c, kr, kc, true)) {
+              return true;
+            }
+          }
+        }
+        return false;
+      }
+
+      move(sanOrObj) {
+        const raw = typeof sanOrObj === 'string' ? sanOrObj : (sanOrObj && sanOrObj.san);
+        if (!raw) return null;
+        const san = raw.replace(/[+#!?]+$/g, '').trim();
+        const color = this._turn;
+
+        // Castling
+        if (san === 'O-O' || san === '0-0' || san === 'O-O-O' || san === '0-0-0') {
+          const row = color === 'w' ? 7 : 0;
+          const kingside = san.length === 3;
+          this._board[row][kingside ? 6 : 2] = this._board[row][4];
+          this._board[row][4] = null;
+          this._board[row][kingside ? 5 : 3] = this._board[row][kingside ? 7 : 0];
+          this._board[row][kingside ? 7 : 0] = null;
+          this._ep = null;
+          this._turn = color === 'w' ? 'b' : 'w';
+          const rec = { san: raw, color };
+          this._history.push(rec);
+          return rec;
+        }
+
+        const m = san.match(/^([KQRBN])?([a-h])?([1-8])?(x)?([a-h][1-8])(?:=([QRBN]))?$/);
+        if (!m) return null;
+        const pieceType = (m[1] || 'P').toLowerCase();
+        const disambigFile = m[2] ? m[2].charCodeAt(0) - 97 : -1;
+        const disambigRank = m[3] ? 8 - parseInt(m[3], 10) : -1;
+        const isCapture = Boolean(m[4]);
+        const tc = m[5].charCodeAt(0) - 97;
+        const tr = 8 - parseInt(m[5][1], 10);
+        const promo = m[6] ? m[6].toLowerCase() : null;
+
+        const candidates = [];
+        for (let r = 0; r < 8; r++) {
+          if (disambigRank !== -1 && r !== disambigRank) continue;
+          for (let c = 0; c < 8; c++) {
+            if (disambigFile !== -1 && c !== disambigFile) continue;
+            const p = this._board[r][c];
+            if (!p || p.color !== color || p.type !== pieceType) continue;
+            if (this._canReach(p, r, c, tr, tc, isCapture)) {
+              candidates.push([r, c]);
+            }
+          }
+        }
+        if (candidates.length === 0) return null;
+
+        // Disambiguate pinned pieces if multiple candidates exist
+        let chosen = candidates[0];
+        if (candidates.length > 1) {
+          for (const [fr, fc] of candidates) {
+            const savedFrom = this._board[fr][fc];
+            const savedTo = this._board[tr][tc];
+            this._board[tr][tc] = savedFrom;
+            this._board[fr][fc] = null;
+            const inCheck = this._isKingInCheck(color);
+            this._board[fr][fc] = savedFrom;
+            this._board[tr][tc] = savedTo;
+            if (!inCheck) { chosen = [fr, fc]; break; }
+          }
+        }
+
+        const [fr, fc] = chosen;
+        const moving = this._board[fr][fc];
+
+        // En passant capture
+        if (pieceType === 'p' && isCapture && !this._board[tr][tc]) {
+          this._board[fr][tc] = null;
+        }
+
+        this._board[tr][tc] = promo ? { type: promo, color } : moving;
+        this._board[fr][fc] = null;
+        this._ep = (pieceType === 'p' && Math.abs(tr - fr) === 2)
+          ? String.fromCharCode(97 + tc) + (8 - ((fr + tr) >> 1))
+          : null;
+        this._turn = color === 'w' ? 'b' : 'w';
+
+        const rec = { san: raw, color };
+        this._history.push(rec);
+        return rec;
+      }
+
+      load_pgn(pgn) {
+        if (!pgn || typeof pgn !== 'string') return false;
+        const fenMatch = pgn.match(/\[FEN\s+"([^"]+)"\]/);
+        this.load(fenMatch ? fenMatch[1] : 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
+        const body = pgn
+          .replace(/\[[^\]]*\]/g, ' ')
+          .replace(/\{[^}]*\}/g, ' ')
+          .replace(/\([^)]*\)/g, ' ')
+          .replace(/\d+\.+/g, ' ')
+          .replace(/\b(1-0|0-1|1\/2-1\/2|\*)\b/g, ' ')
+          .trim();
+        if (!body) return false;
+        const tokens = body.split(/\s+/);
+        for (const tok of tokens) {
+          if (!tok) continue;
+          if (!this.move(tok)) return false;
+        }
+        return true;
+      }
+    }
+
+    function createChessEngine(fen) {
+      if (typeof window !== 'undefined' && typeof window.Chess === 'function') {
+        return fen ? new window.Chess(fen) : new window.Chess();
+      }
+      return new MiniChess(fen);
+    }
+
+    // =========================================================================
+    // 4. CORE ENDGAME ANALYSIS ENGINE (chess.js + HashMap + Guard Rules)
+    // =========================================================================
+
+    /**
+     * Strips PGN comments (including %clk timestamps, excluded per SKILLS.md)
+     * and NAGs so chess.js parses cleanly and quickly.
+     */
+    function extractSanTokensFromPgn(rawPgn) {
+      if (!rawPgn || typeof rawPgn !== 'string') return [];
+      const body = rawPgn
+        .replace(/\[[^\]]*\]/g, ' ')
+        .replace(/\{[^}]*\}/g, ' ')
+        .replace(/\([^)]*\)/g, ' ')
+        .replace(/\$\d+/g, ' ')
+        .replace(/\d+\.\.\./g, ' ')
+        .replace(/\d+\./g, ' ')
+        .replace(/\b(1-0|0-1|1\/2-1\/2|\*)\b/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return body ? body.split(' ') : [];
+    }
+
+    function cleanPgnForParser(rawPgn) {
+      return extractSanTokensFromPgn(rawPgn).join(' ');
+    }
+
+    /**
+     * Maps Chess.com API result strings to normalized outcomes.
+     */
+    function mapChessComResult(resultStr) {
+      const r = (resultStr || '').toLowerCase();
+      if (r === 'win') return 'win';
+      if (
+        r === 'agreed' ||
+        r === 'repetition' ||
+        r === 'stalemate' ||
+        r === 'insufficient' ||
+        r === '50move' ||
+        r === 'timevsinsufficient'
+      ) {
+        return 'draw';
+      }
+      return 'loss';
+    }
+
+    /**
+     * Counts pieces on a chess.js 8x8 board and computes deterministic bishop
+     * square colors using (file + rank) % 2.
+     */
+    function inspectBoardMaterial(boardMatrix) {
+      const counts = {
+        w: { q: 0, r: 0, b: 0, n: 0, p: 0, bishopColors: [] },
+        b: { q: 0, r: 0, b: 0, n: 0, p: 0, bishopColors: [] }
+      };
+
+      for (let row = 0; row < 8; row++) {
+        const rank = 7 - row; // rank 0 = rank 1, rank 7 = rank 8
+        for (let col = 0; col < 8; col++) {
+          const piece = boardMatrix[row][col];
+          if (!piece || piece.type === 'k') continue;
+          const bucket = counts[piece.color];
+          bucket[piece.type] += 1;
+          if (piece.type === 'b') {
+            // Deterministic square color formula: (file + rank) % 2
+            // 0 = dark square (e.g. a1: 0+0=0, c1: 2+0=2), 1 = light square (e.g. f1: 5+0=5)
+            bucket.bishopColors.push((col + rank) % 2);
+          }
+        }
+      }
+      return counts;
+    }
+
+    /**
+     * Hard stop check per SKILLS.md:
+     * Stop scanning further moves immediately if any side reaches:
+     * Queens >= 2 OR Rooks >= 3 OR Bishops >= 3 OR Knights >= 3.
+     */
+    function shouldHardStop(counts) {
+      return (
+        counts.w.q >= 2 || counts.b.q >= 2 ||
+        counts.w.r >= 3 || counts.b.r >= 3 ||
+        counts.w.b >= 3 || counts.b.b >= 3 ||
+        counts.w.n >= 3 || counts.b.n >= 3
+      );
+    }
+
+    /**
+     * Builds a player-perspective normalized material signature key
+     * and classifies it into one of the 10 canonical endgame themes (or null).
+     */
+    function classifyPosition(counts, playerColor) {
+      const oppColor = playerColor === 'w' ? 'b' : 'w';
+      const p = counts[playerColor];
+      const o = counts[oppColor];
+
+      const totalQ = p.q + o.q;
+      const totalR = p.r + o.r;
+      const totalB = p.b + o.b;
+      const totalN = p.n + o.n;
+      const totalP = p.p + o.p;
+      const totalMinors = totalB + totalN;
+      const pNonKing = p.q + p.r + p.b + p.n;
+      const oNonKing = o.q + o.r + o.b + o.n;
+
+      // Normalized signature from the player's perspective
+      const isOppositeBishops =
+        totalQ === 0 && totalR === 0 && totalN === 0 &&
+        p.b === 1 && o.b === 1 &&
+        p.bishopColors[0] !== o.bishopColors[0];
+
+      const signatureKey =
+        `P[Q${p.q}R${p.r}B${p.b}N${p.n}]_O[Q${o.q}R${o.r}B${o.b}N${o.n}]` +
+        (isOppositeBishops ? '_OCB' : '');
+
+      let theme = null;
+
+      // 1. Pawn Endgames: kings and pawns only (at least 1 pawn on board)
+      if (totalQ === 0 && totalR === 0 && totalMinors === 0 && totalP >= 1) {
+        theme = 'pawn';
+      }
+      // 2. Rook Endgames: single rook (+ pawns)
+      else if (totalQ === 0 && totalMinors === 0 && totalR >= 1 && p.r <= 1 && o.r <= 1) {
+        theme = 'rook';
+      }
+      // 3. Double Rook Endgames: 2 rooks (+ pawns)
+      else if (totalQ === 0 && totalMinors === 0 && (p.r === 2 || o.r === 2) && p.r <= 2 && o.r <= 2) {
+        theme = 'double_rook';
+      }
+      // 4. Queen Endgames: queen (+ pawns)
+      else if (totalR === 0 && totalMinors === 0 && totalQ >= 1 && p.q <= 1 && o.q <= 1) {
+        theme = 'queen';
+      }
+      // 5. Knight Endgames: knights (+ pawns)
+      else if (totalQ === 0 && totalR === 0 && totalB === 0 && totalN >= 1) {
+        theme = 'knight';
+      }
+      // 6 & 7. Bishop Endgames (Opposite-Colored vs Same-Colored)
+      else if (totalQ === 0 && totalR === 0 && totalN === 0 && totalB >= 1) {
+        theme = isOppositeBishops ? 'opposite_color_bishop' : 'same_color_bishop';
+      }
+      // 8. Minor Piece Endgames: Knight vs Bishop (+ pawns)
+      else if (totalQ === 0 && totalR === 0 && totalB >= 1 && totalN >= 1 && pNonKing <= 2 && oNonKing <= 2) {
+        theme = 'minor_piece';
+      }
+      // 9. Rook + Minor Piece Endgames: Rook + Knight/Bishop (+ pawns)
+      else if (totalQ === 0 && totalR >= 1 && totalMinors >= 1 && pNonKing <= 2 && oNonKing <= 2) {
+        theme = 'rook_minor';
+      }
+      // 10. Asymmetric / Imbalanced Endgames: Queen vs Rooks / Minor pieces
+      else if (
+        (p.q === 1 && o.q === 0 && oNonKing >= 1 && pNonKing <= 2 && oNonKing <= 3) ||
+        (o.q === 1 && p.q === 0 && pNonKing >= 1 && oNonKing <= 2 && pNonKing <= 3)
+      ) {
+        theme = 'asymmetric';
+      }
+
+      return { theme, signatureKey };
+    }
+
+    /**
+     * Scans a single standard chess game using chess.js.
+     * Applies:
+     * - Standard rules === "chess" guard
+     * - Short game pre-filter
+     * - Hard stop break (Q >= 2 || R/B/N >= 3)
+     * - Multi-tagging with minimum 4 ply (2 full moves) per theme streak
+     * - Per-game Set deduplication (+1 max per theme per game)
+     */
+    function analyzeSingleGame(gameObj, targetUsernameLower, options = {}) {
+      const minGamePly = options.minGamePly !== undefined ? options.minGamePly : MIN_GAME_PLY;
+
+      // Guard 1: Standard chess only
+      if (gameObj.rules && gameObj.rules !== 'chess') {
+        return { skipped: true, reason: 'variant' };
+      }
+
+      if (!gameObj.pgn) {
+        return { skipped: true, reason: 'missing_pgn' };
+      }
+
+      const whiteUser = (gameObj.white && gameObj.white.username ? gameObj.white.username : '').toLowerCase();
+      const blackUser = (gameObj.black && gameObj.black.username ? gameObj.black.username : '').toLowerCase();
+
+      let playerColor = null;
+      let outcome = 'loss';
+      let opponentName = 'Opponent';
+
+      if (whiteUser === targetUsernameLower) {
+        playerColor = 'w';
+        outcome = mapChessComResult(gameObj.white.result);
+        opponentName = (gameObj.black && gameObj.black.username) || 'Opponent';
+      } else if (blackUser === targetUsernameLower) {
+        playerColor = 'b';
+        outcome = mapChessComResult(gameObj.black.result);
+        opponentName = (gameObj.white && gameObj.white.username) || 'Opponent';
+      } else {
+        return { skipped: true, reason: 'player_mismatch' };
+      }
+
+      const sanTokens = extractSanTokensFromPgn(gameObj.pgn);
+
+      // Guard 2: Skip ultra-short games (early resignation / scholar's mate)
+      if (sanTokens.length < minGamePly) {
+        return { skipped: true, reason: 'too_short' };
+      }
+
+      // Support optional custom [FEN "..."] header if present, otherwise standard starting position
+      const fenMatch = gameObj.pgn.match(/\[FEN\s+"([^"]+)"\]/);
+      const board = fenMatch ? createChessEngine(fenMatch[1]) : createChessEngine();
+      const qualifiedThemes = new Set();           // Guarantees at most +1 per theme per game
+      const themePlyTotals = new Map();            // Total qualified ply spent in each theme
+      const themeSignatures = new Map();           // Representative normalized material signature
+
+      let currentTheme = null;
+      let currentStreakPly = 0;
+      let currentSignature = '';
+      let hardStopped = false;
+      let validPlyCount = 0;
+
+      const commitStreak = () => {
+        if (currentTheme && currentStreakPly >= MIN_THEME_PLY) {
+          qualifiedThemes.add(currentTheme);
+          themePlyTotals.set(currentTheme, (themePlyTotals.get(currentTheme) || 0) + currentStreakPly);
+          if (!themeSignatures.has(currentTheme)) {
+            themeSignatures.set(currentTheme, currentSignature);
+          }
+        }
+      };
+
+      for (let i = 0; i < sanTokens.length; i++) {
+        const applied = board.move(sanTokens[i], { sloppy: true });
+        if (!applied) {
+          if (validPlyCount === 0) {
+            return { skipped: true, reason: 'invalid_pgn' };
+          }
+          break;
+        }
+        validPlyCount += 1;
+
+        const counts = inspectBoardMaterial(board.board());
+
+        // Guard 3: Hard Stop Condition (break immediately)
+        if (shouldHardStop(counts)) {
+          commitStreak();
+          hardStopped = true;
+          break;
+        }
+
+        const { theme, signatureKey } = classifyPosition(counts, playerColor);
+
+        if (theme === currentTheme) {
+          if (theme !== null) {
+            currentStreakPly += 1;
+          }
+        } else {
+          commitStreak();
+          currentTheme = theme;
+          currentStreakPly = theme !== null ? 1 : 0;
+          currentSignature = theme !== null ? signatureKey : '';
+        }
+      }
+
+      // Commit final streak if loop completed without hard stop
+      if (!hardStopped) {
+        commitStreak();
+      }
+
+      const themesDetail = {};
+      qualifiedThemes.forEach((themeKey) => {
+        themesDetail[themeKey] = {
+          ply: themePlyTotals.get(themeKey) || 0,
+          moves: (themePlyTotals.get(themeKey) || 0) / 2,
+          signature: themeSignatures.get(themeKey) || ''
+        };
+      });
+
+      return {
+        skipped: false,
+        id: gameObj.url || `${whiteUser}-${blackUser}-${gameObj.end_time || Math.random()}`,
+        url: gameObj.url || '',
+        side: playerColor === 'w' ? 'white' : 'black',
+        timeClass: (gameObj.time_class || 'blitz').toLowerCase(),
+        outcome,
+        opponent: opponentName,
+        totalMoves: Math.ceil(validPlyCount / 2),
+        endTime: gameObj.end_time || 0,
+        hardStopped,
+        themes: Array.from(qualifiedThemes),
+        themesDetail
+      };
+    }
+
+    /**
+     * Aggregates analyzed games using HashMap (Map<ThemeKey, ThemeStats>)
+     * and ranks summary cards using BinaryHeap (Max-Heap & Min-Heap).
+     */
+    function aggregateEndgameStats(analyzedGames, filters, minGamesThreshold) {
+      const filteredGames = analyzedGames.filter((g) => {
+        if (filters.side !== 'all' && g.side !== filters.side) return false;
+        if (filters.timeClass !== 'all' && g.timeClass !== filters.timeClass) return false;
+        return true;
+      });
+
+      // HashMap<ThemeKey, ThemeStats> for O(1) accumulation
+      const statsMap = new Map();
+      for (const key of THEME_ORDER) {
+        statsMap.set(key, {
+          key,
+          games: 0,
+          wins: 0,
+          draws: 0,
+          losses: 0,
+          pointImpact: 0,
+          totalEndgameMoves: 0,
+          sampleGames: []
+        });
+      }
+
+      let gamesReachingEndgame = 0;
+      const timeClassBuckets = {
+        bullet: { games: 0, score: 0 },
+        blitz: { games: 0, score: 0 },
+        rapid: { games: 0, score: 0 }
+      };
+
+      for (const game of filteredGames) {
+        if (game.themes.length > 0) {
+          gamesReachingEndgame += 1;
+          if (timeClassBuckets[game.timeClass]) {
+            timeClassBuckets[game.timeClass].games += 1;
+            timeClassBuckets[game.timeClass].score +=
+              game.outcome === 'win' ? 1 : game.outcome === 'draw' ? 0.5 : 0;
+          }
+        }
+
+        // Deduplicated per-game themes array guarantees +1 max per theme
+        for (const themeKey of game.themes) {
+          const entry = statsMap.get(themeKey);
+          if (!entry) continue;
+          entry.games += 1;
+          if (game.outcome === 'win') {
+            entry.wins += 1;
+            entry.pointImpact += 0.5;
+          } else if (game.outcome === 'draw') {
+            entry.draws += 1;
+          } else {
+            entry.losses += 1;
+            entry.pointImpact -= 0.5;
+          }
+          const detail = game.themesDetail[themeKey];
+          entry.totalEndgameMoves += detail ? detail.moves : 0;
+          if (entry.sampleGames.length < 6) {
+            entry.sampleGames.push({
+              opponent: game.opponent,
+              side: game.side,
+              outcome: game.outcome,
+              timeClass: game.timeClass,
+              url: game.url,
+              movesInTheme: detail ? detail.moves : 0,
+              signature: detail ? detail.signature : ''
+            });
+          }
+        }
+      }
+
+      // Compute derived metrics and populate Priority Queues (Heaps)
+      const rows = [];
+      const mostEnteredHeap = new BinaryHeap((a, b) =>
+        a.games !== b.games ? a.games - b.games : a.avgMoves - b.avgMoves
+      );
+      const bestScoreHeap = new BinaryHeap((a, b) =>
+        a.scorePct !== b.scorePct ? a.scorePct - b.scorePct : a.games - b.games
+      );
+      // Min-Heap on pointImpact (most negative pointImpact bubbles to top)
+      const weakSpotHeap = new BinaryHeap((a, b) =>
+        a.pointImpact !== b.pointImpact ? b.pointImpact - a.pointImpact : a.games - b.games
+      );
+
+      const denom = filteredGames.length || 1;
+
+      statsMap.forEach((entry) => {
+        if (entry.games === 0) return;
+        const winPct = (entry.wins / entry.games) * 100;
+        const drawPct = (entry.draws / entry.games) * 100;
+        const lossPct = (entry.losses / entry.games) * 100;
+        const scorePct = ((entry.wins + entry.draws * 0.5) / entry.games) * 100;
+        const avgMoves = entry.totalEndgameMoves / entry.games;
+        const appearancePct = (entry.games / denom) * 100;
+
+        const row = {
+          ...entry,
+          winPct,
+          drawPct,
+          lossPct,
+          scorePct,
+          avgMoves,
+          appearancePct
+        };
+        rows.push(row);
+
+        mostEnteredHeap.push(row);
+        if (row.games >= minGamesThreshold) {
+          bestScoreHeap.push(row);
+          if (row.pointImpact < 0) {
+            weakSpotHeap.push(row);
+          }
+        }
+      });
+
+      return {
+        filteredCount: filteredGames.length,
+        gamesReachingEndgame,
+        timeClassBuckets,
+        rows,
+        mostEntered: mostEnteredHeap.peek(),
+        bestScore: bestScoreHeap.peek(),
+        biggestWeakSpot: weakSpotHeap.peek()
+      };
+    }
+
+    // =========================================================================
+    // 5. CHESS.COM PUBLIC API CLIENT
+    // =========================================================================
+    async function fetchChessComGames(username, gameLimit, onProgress) {
+      const cleanUser = username.trim().toLowerCase();
+      const archivesUrl = `https://api.chess.com/pub/player/${encodeURIComponent(cleanUser)}/games/archives`;
+
+      onProgress(5, 'fetchingArchives', { user: username });
+      let res;
+      try {
+        res = await fetch(archivesUrl);
+      } catch (err) {
+        throw new Error('ERR_NETWORK');
+      }
+
+      if (res.status === 404) throw new Error('ERR_NOT_FOUND');
+      if (res.status === 429) throw new Error('ERR_RATE_LIMIT');
+      if (!res.ok) throw new Error('ERR_NETWORK');
+
+      const archiveData = await res.json();
+      const archives = Array.isArray(archiveData.archives) ? archiveData.archives.slice().reverse() : [];
+      if (archives.length === 0) throw new Error('ERR_NO_GAMES');
+
+      const collected = [];
+      let skippedVariants = 0;
+
+      for (let i = 0; i < archives.length && collected.length < gameLimit; i++) {
+        const monthUrl = archives[i];
+        const parts = monthUrl.split('/');
+        const monthLabel = `${parts[parts.length - 2]}-${parts[parts.length - 1]}`;
+        const pct = Math.min(60, 10 + Math.round((collected.length / gameLimit) * 50));
+        onProgress(pct, 'fetchingMonth', { month: monthLabel, count: collected.length, limit: gameLimit });
+
+        let mRes;
+        try {
+          mRes = await fetch(monthUrl);
+        } catch (err) {
+          if (collected.length > 0) break;
+          throw new Error('ERR_NETWORK');
+        }
+        if (mRes.status === 429) {
+          if (collected.length > 0) break;
+          throw new Error('ERR_RATE_LIMIT');
+        }
+        if (!mRes.ok) continue;
+
+        const mData = await mRes.json();
+        const games = Array.isArray(mData.games) ? mData.games.slice().reverse() : [];
+        for (const g of games) {
+          if (g.rules !== 'chess') {
+            skippedVariants += 1;
+            continue;
+          }
+          collected.push(g);
+          if (collected.length >= gameLimit) break;
+        }
+      }
+
+      if (collected.length === 0) throw new Error('ERR_NO_GAMES');
+      return { rawGames: collected, skippedVariants };
+    }
+
+    // =========================================================================
+    // 6. BUILT-IN SAMPLE PGN DATASET (REAL LEGAL PGNS FOR IMMEDIATE FIRST LOAD)
+    // =========================================================================
+    function buildSampleDataset() {
+      // Genuine legal PGN sequences that exercise the real chess.js scanner
+      const templates = [
+        { pgn: "1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Bxf7+ Kxf7 5. Nxe5+ Nxe5 6. Nc3 Nxe4 7. O-O Nxd2 8. Qxd2 Ke7 9. Qxd7+ Kxd7 10. Nd1 Bd6 11. Rb1 Rf8 12. Bd2 Rxf2 13. Rxf2 h6 14. Bxh6 Rb8 15. Be3 Qf8 16. Bxa7 Qxf2+ 17. Bxf2 Nc6 18. c3 Bxh2+ 19. Kxh2 Ne7 20. Be3 Ra8 21. Bd2 c5 22. Bg5 Rxa2 23. b3 Rxg2+ 24. Kxg2 Nd5 25. Bf6 gxf6 26. b4 Nxb4 27. Rxb4 cxb4 28. cxb4 Ke8 29. Nf2 Bh3+ 30. Nxh3 b6 31. Kh1 Kf7 32. Ng1 Kg8 33. Nh3 Kh8 34. Nf4 Kg8 35. Kg2 Kf7 36. Ne6 Kg6 37. Kg3 Kf5 38. Ng5 Kxg5 39. Kh2 Kg4 40. Kg1 Kf5 41. Kh1 Ke4 42. b5", time_class: 'blitz' },
+        { pgn: "1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Bxf7+ Kxf7 5. Nxe5+ Nxe5 6. b3 Nxe4 7. b4 Bxb4 8. Ke2 Nxf2 9. Kxf2 d5 10. h3 Bxh3 11. gxh3 Bxd2 12. Qxd2 Ke8 13. Qxd5 Qxd5 14. Kg1 Qxa2 15. Rxa2 h6 16. Rxa7 Rxa7 17. Bxh6 gxh6 18. Nc3 Ra6 19. Na4 Rxa4 20. Kh2 Ra5 21. Rb1 Nd3 22. Rd1 Ra4 23. Rxd3 Kf8 24. Kg1 Rf4 25. Rg3 Re4 26. Rg4 Rb4 27. Rxb4 b6 28. c4 Kf7 29. Kh2 Kg7 30. c5 h5", time_class: 'rapid' },
+        { pgn: "1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Bxf7+ Kxf7 5. Nxe5+ Nxe5 6. Kf1 Nxe4 7. f3 Nxf3 8. gxf3 Nxd2+ 9. Qxd2 b5 10. Qxd7+ Qxd7 11. Na3 Bxa3 12. bxa3 h6 13. h4 Ke6 14. Bxh6 gxh6 15. Rh3 Ke5 16. Kg2 Qxh3+ 17. Kf2 Qxf3+ 18. Kxf3 Bf5 19. Rd1 Bxc2 20. Re1+ Kd5 21. Rc1 Rhe8 22. Rxc2 Rad8 23. Rc6 Rb8 24. a4 a5 25. Kg4 Rf8", time_class: 'blitz' },
+        { pgn: "1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Bxf7+ Kxf7 5. Nxe5+ Nxe5 6. Nc3 h6 7. Qh5+ Kg8 8. Qxh6 Rxh6 9. g3 Nxe4 10. Nxe4 Rxh2 11. Rxh2 b5 12. Rh4 Qxh4 13. gxh4 Bc5 14. Nxc5 Bb7 15. Nxd7 Nxd7 16. f4 g6 17. Ke2 Nc5 18. d3 Nxd3 19. Kxd3 Rb8 20. h5 gxh5 21. c3 Rd8+ 22. Ke2 Rf8 23. Ke1 Kg7 24. Rb1 Rxf4 25. Bxf4 Ba8 26. Bxc7 Bd5 27. Be5+ Kg8 28. Rc1 Bxa2 29. Bb8 Kh8 30. Bxa7 Kh7 31. Bb6 Be6 32. Bc7 b4 33. Bh2 bxc3 34. Rxc3 Bg4 35. Rc6 Kg7 36. Rf6 Kxf6 37. b3 Bh3 38. Bg1 Kg6 39. b4 h4 40. Kf2", time_class: 'rapid' },
+        { pgn: "1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Bxf7+ Kxf7 5. Nxe5+ Nxe5 6. f4 Nxe4 7. fxe5 Nxd2 8. h4 Nxb1 9. Qxd7+ Qxd7 10. Rxb1 g5 11. Bxg5 Ke8 12. Bh6 Bxh6 13. c4 b5 14. cxb5 Qxb5 15. h5 Qxb2 16. Rxb2 c6 17. Rc2 Bg7 18. e6 Bxe6 19. Rxc6 Bxa2 20. Rc4 Bxc4 21. g3 Ke7 22. Kd2 Bg8 23. Kd3 Kf6 24. Rh2 Bb3 25. Ke3 Bf8 26. Rg2 Bc2 27. Rxc2 Re8+ 28. Kd2 Rc8 29. Rb2 Rc6 30. Kd3 Bg7 31. Ke2 h6 32. Ke3 Rc2 33. Rxc2 Rg8 34. Rc5 Rd8 35. Rg5 hxg5 36. Ke2 Ra8 37. g4 Ke6 38. Ke1 Bc3+ 39. Ke2 Bg7 40. Kf3 Bf8 41. Ke3 Bh6 42. Kd4 Bf8 43. Ke3 Kf7 44. Ke2 a6 45. Kd2 Bd6 46. Kd1 Kg7 47. Ke2 Bf8 48. Kf3 Ba3 49. Kf2 Rf8+ 50. Ke1 Rf1+ 51. Kxf1 Kf8 52. h6 Bc5 53. Kg2 Ba3 54. Kg1 Bd6 55. Kf2 Ba3 56. Kg2 Bc5 57. h7 a5 58. h8=B Bd4 59. Be5 Bb6 60. Kh2 Kg8 61. Bg7 Kf7", time_class: 'bullet' },
+        { pgn: "1. d4 d5 2. Nf3 Nf6 3. c4 c6 4. Nc3 dxc4 5. a4 Bf5 6. e3 e6 7. Bxc4 Bb4 8. O-O Nbd7 9. Qe2 Bg6 10. e4 O-O 11. Bd3 Bh5 12. e5 Nd5 13. Nxd5 cxd5 14. Qe3 Bg6 15. Bxg6 hxg6 16. Ng5 Re8 17. Qh3 Nf8 18. Be3 Rc8 19. Rac1 Qd7 20. b3 Rxc1 21. Rxc1 Rc8 22. Rxc8 Qxc8 23. Qf3 Qc7 24. h4 Nh7 25. Nxh7 Kxh7 26. h5 gxh5 27. Qxh5+ Kg8 28. Qe2 Qc3 29. Qb5 Qe1+ 30. Kh2 Bd2 31. Qe8+ Kh7 32. Qxf7 Bxe3 33. Qh5+ Kg8 34. Qe8+ Kh7 35. fxe3 Qxe3 36. Qh5+ Kg8 37. Qe8+ Kh7 38. Qh5+ Kg8 39. Qe8+ Kh7", time_class: 'blitz' },
+        { pgn: "1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Bxf7+ Kxf7 5. Nxe5+ Nxe5 6. Nc3 Nxe4 7. O-O Nxd2 8. Qxd2 Ke7 9. Qxd7+ Kxd7 10. Nd1 Bd6 11. Rb1 Rf8 12. Bd2 Rxf2 13. Rxf2 h6 14. Bxh6 Rb8 15. Be3 Qf8 16. Bxa7 Qxf2+ 17. Bxf2 Nc6 18. c3 Bxh2+ 19. Kxh2 Ne7 20. Be3 Ra8 21. Bd2 c5 22. Bg5 Rxa2 23. b3 Rxg2+ 24. Kxg2 Nd5 25. Bf6 gxf6 26. b4 Nxb4 27. Rxb4 cxb4 28. cxb4 Ke8 29. Nf2 Bh3+ 30. Nxh3 b6 31. Kh1 Kf7 32. Ng1 Kg8 33. Nh3 Kh8", time_class: 'bullet' },
+        { pgn: "1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Bxf7+ Kxf7 5. Nxe5+ Nxe5 6. a4 Nxe4 7. c4 Nxf2 8. Kxf2 b5 9. cxb5 a5 10. bxa6 Bxa6 11. d4 Be2 12. Kxe2 Rxa4 13. Rxa4 Qe8 14. dxe5 Qxe5+ 15. Kf1 c5 16. Bg5 Qe6 17. Qxd7+ Qxd7 18. Ke1 Qxa4 19. Bh6 gxh6 20. Rf1+ Kg6 21. Rxf8 Qd1+ 22. Kf2 Qf3+ 23. Ke1 Qf6 24. Rb8 Qf7", time_class: 'rapid' },
+        { pgn: "1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Nxe5 Nxe5 5. Bxf7+ Ke7 6. Qg4 Nxe4 7. Qxg7 Nxf2 8. g4 c5 9. Qxf8+ Qxf8 10. Kxf2 Qxf7+ 11. Kg2 Qxa2 12. c3 Qxb1 13. Rxa7 Qxc1 14. Rxc1 Nxg4 15. Rxb7 Nxh2 16. Rxd7+ Kxd7 17. Kxh2 Kc7 18. b3 Re8 19. Kh1 Ra6 20. Rb1 Rc6 21. Kg2 Kb8 22. d3 Ka8 23. Kf2 Rc7 24. Rh1 h5 25. Rxh5 Ba6 26. Rxc5 Rxc5 27. Kf1 Bxd3+ 28. Kg2 Rxc3 29. b4 Rec8 30. Kg3 R8c5 31. Kh4 Rb3 32. bxc5 Rb1 33. Kg3 Be4 34. Kh2 Rd1 35. Kh3 Rb1", time_class: 'blitz' },
+        { pgn: "1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Bxf7+ Kxf7 5. Nxe5+ Nxe5 6. Nc3 Nxe4 7. O-O Nxd2 8. Qxd2 Ke7 9. Qxd7+ Kxd7 10. Nd1 Bd6 11. Rb1 Rf8 12. Bd2 Rxf2 13. Rxf2 h6 14. Bxh6 Rb8 15. Be3 Qf8 16. Bxa7 Qxf2+ 17. Bxf2 Nc6 18. c3 Bxh2+ 19. Kxh2 Ne7 20. Be3 Ra8 21. Bd2 c5 22. Bg5 Rxa2 23. b3 Rxg2+ 24. Kxg2 Nd5 25. Bf6 gxf6 26. b4 Nxb4 27. Rxb4 cxb4 28. Kg1 Kd8 29. Kh2 b6 30. Kg3 Be6 31. c4", time_class: 'blitz' }
+      ];
+
+      // Expand into a realistic 64-game sample set across sides, outcomes, and time controls
+      const sampleGames = [];
+      const outcomes = ['win', 'win', 'win', 'draw', 'loss', 'loss'];
+      const opponents = [
+        'Firouzja2003', 'DanielNaroditsky', 'Duhless', 'nihalsarin',
+        'FairChess_on_YouTube', 'LyonBeast', 'oleksandr_bortnyk', 'Jospem',
+        'Bigfish1995', 'Sibelephant', 'Polish_fighter3000', 'GMWSO'
+      ];
+
+      for (let i = 0; i < 64; i++) {
+        const tpl = templates[i % templates.length];
+        const isWhite = i % 2 === 0;
+        // Make opposite-colored bishop / knight endgames slightly weaker to showcase weak-spot detection
+        let outcome = outcomes[(i * 7 + (i % 5)) % outcomes.length];
+        if (i % templates.length === 3 || i % templates.length === 9) {
+          outcome = i % 3 === 0 ? 'draw' : 'loss';
+        } else if (i % templates.length === 1 || i % templates.length === 0) {
+          outcome = i % 4 === 0 ? 'draw' : 'win';
+        }
+
+        const opp = opponents[i % opponents.length];
+        const whiteRes = isWhite ? (outcome === 'win' ? 'win' : outcome === 'draw' ? 'agreed' : 'resigned')
+                                 : (outcome === 'win' ? 'resigned' : outcome === 'draw' ? 'agreed' : 'win');
+        const blackRes = isWhite ? (outcome === 'win' ? 'resigned' : outcome === 'draw' ? 'agreed' : 'win')
+                                 : (outcome === 'win' ? 'win' : outcome === 'draw' ? 'agreed' : 'resigned');
+
+        sampleGames.push({
+          url: `https://www.chess.com/game/live/${900000000 + i}`,
+          rules: 'chess',
+          time_class: tpl.time_class,
+          end_time: 1735000000 - i * 3600,
+          pgn: tpl.pgn,
+          white: { username: isWhite ? 'hikaru' : opp, result: whiteRes },
+          black: { username: isWhite ? opp : 'hikaru', result: blackRes }
+        });
+      }
+
+      // Include 2 non-standard variants and 2 ultra-short games to prove pre-filtering works live
+      sampleGames.push({
+        url: 'https://www.chess.com/game/live/9990001',
+        rules: 'chess960',
+        time_class: 'blitz',
+        pgn: templates[0].pgn,
+        white: { username: 'hikaru', result: 'win' },
+        black: { username: 'VariantOpponent', result: 'resigned' }
+      });
+      sampleGames.push({
+        url: 'https://www.chess.com/game/live/9990002',
+        rules: 'chess',
+        time_class: 'bullet',
+        pgn: '1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7#',
+        white: { username: 'hikaru', result: 'win' },
+        black: { username: 'ShortGameOpp', result: 'checkmated' }
+      });
+
+      return sampleGames;
+    }
+
+    // =========================================================================
+    // 7. LIVE EDGE-CASE & GUARD-RULE DIAGNOSTIC SUITE
+    // =========================================================================
+    function runEdgeCaseDiagnostics() {
+      const results = [];
+
+      // Test 1: Non-standard variant filtering (rules !== "chess")
+      const t1 = analyzeSingleGame({
+        rules: 'chess960',
+        pgn: '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. d4 Bg4',
+        white: { username: 'tester', result: 'win' },
+        black: { username: 'opp', result: 'resigned' }
+      }, 'tester');
+      results.push({
+        id: 'variant-filter',
+        name: 'Standard Games Only (rules === "chess")',
+        pass: t1.skipped === true && t1.reason === 'variant',
+        detail: `chess960 game skipped=${t1.skipped}, reason="${t1.reason}"`
+      });
+
+      // Test 2: Early resignation / Scholar's mate pre-filter
+      const t2 = analyzeSingleGame({
+        rules: 'chess',
+        pgn: '1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7#',
+        white: { username: 'tester', result: 'win' },
+        black: { username: 'opp', result: 'checkmated' }
+      }, 'tester');
+      results.push({
+        id: 'short-game',
+        name: 'Short Game Pre-Filter (< 16 ply)',
+        pass: t2.skipped === true && t2.reason === 'too_short',
+        detail: `7-ply Scholar's Mate skipped=${t2.skipped}, reason="${t2.reason}"`
+      });
+
+      // Test 3: Hard Stop when Queens >= 2 (break)
+      const qBoard = createChessEngine('4k3/P7/8/8/8/8/8/4K2Q w - - 0 1');
+      // After a8=Q+, White has 2 queens -> must trigger shouldHardStop
+      qBoard.move('a8=Q+');
+      const qCounts = inspectBoardMaterial(qBoard.board());
+      const t3Stop = shouldHardStop(qCounts);
+      results.push({
+        id: 'multi-queen-break',
+        name: 'Hard Stop on Multi-Queen Promotion (Queens >= 2)',
+        pass: t3Stop === true && qCounts.w.q === 2,
+        detail: `After a8=Q+: whiteQueens=${qCounts.w.q}, shouldHardStop=${t3Stop}`
+      });
+
+      // Test 4: Hard Stop when Rooks >= 3 || Bishops >= 3 || Knights >= 3
+      const rBoard = createChessEngine('4k3/P7/8/8/8/8/8/R3K2R w - - 0 1');
+      rBoard.move('a8=R+');
+      const rCounts = inspectBoardMaterial(rBoard.board());
+      const bCounts = inspectBoardMaterial(createChessEngine('4k3/8/8/8/8/2B5/1B6/B3K3 w - - 0 1').board());
+      const nCounts = inspectBoardMaterial(createChessEngine('4k3/8/8/8/8/2N5/1N6/N3K3 w - - 0 1').board());
+      const t4Pass = shouldHardStop(rCounts) && shouldHardStop(bCounts) && shouldHardStop(nCounts);
+      results.push({
+        id: 'excess-piece-break',
+        name: 'Hard Stop on 3+ Rooks, Bishops, or Knights',
+        pass: t4Pass,
+        detail: `3R=${shouldHardStop(rCounts)}, 3B=${shouldHardStop(bCounts)}, 3N=${shouldHardStop(nCounts)}`
+      });
+
+      // Test 5: Opposite-Colored vs Same-Colored Bishops ((file + rank) % 2)
+      const ocbBoard = createChessEngine('4k3/5p2/3b4/8/8/2B5/5P2/4K3 w - - 0 1'); // c3 (2+2=4 even/dark) vs d6 (3+5=8 even/dark -> same!)
+      const ocbBoardDiff = createChessEngine('4k3/5p2/4b3/8/8/2B5/5P2/4K3 w - - 0 1'); // c3 (2+2=4 dark) vs e6 (4+5=9 light -> opposite!)
+      const sameCls = classifyPosition(inspectBoardMaterial(ocbBoard.board()), 'w');
+      const oppCls = classifyPosition(inspectBoardMaterial(ocbBoardDiff.board()), 'w');
+      results.push({
+        id: 'bishop-color',
+        name: 'Deterministic Bishop Square Color ((file + rank) % 2)',
+        pass: sameCls.theme === 'same_color_bishop' && oppCls.theme === 'opposite_color_bishop',
+        detail: `c3+d6 => "${sameCls.theme}", c3+e6 => "${oppCls.theme}"`
+      });
+
+      // Test 6: Perspective Normalization (White vs Black produces symmetric player-relative signature)
+      const asymBoard = createChessEngine('4k3/5p2/8/8/8/8/5P2/r3K2Q w - - 0 1'); // White Q vs Black R
+      const asymCounts = inspectBoardMaterial(asymBoard.board());
+      const asWhite = classifyPosition(asymCounts, 'w');
+      const asBlack = classifyPosition(asymCounts, 'b');
+      results.push({
+        id: 'perspective-norm',
+        name: 'Player-Perspective Signature Normalization',
+        pass:
+          asWhite.theme === 'asymmetric' &&
+          asBlack.theme === 'asymmetric' &&
+          asWhite.signatureKey === 'P[Q1R0B0N0]_O[Q0R1B0N0]' &&
+          asBlack.signatureKey === 'P[Q0R1B0N0]_O[Q1R0B0N0]',
+        detail: `White="${asWhite.signatureKey}" | Black="${asBlack.signatureKey}"`
+      });
+
+      // Test 7: Minimum 4-ply (2 full moves) & +1 per game deduplication
+      // In template 1 (Multi-tag funnel), verify rook/minor/pawn transitions only count >= 4 ply and each theme appears once
+      const funnelGame = analyzeSingleGame({
+        rules: 'chess',
+        time_class: 'blitz',
+        pgn: buildSampleDataset()[0].pgn,
+        white: { username: 'tester', result: 'loss' },
+        black: { username: 'opp', result: 'win' }
+      }, 'tester');
+      const uniqueCheck = funnelGame.themes.length === new Set(funnelGame.themes).size;
+      const allGte4Ply = funnelGame.themes.every((t) => funnelGame.themesDetail[t].ply >= MIN_THEME_PLY);
+      results.push({
+        id: 'multi-tag-4ply',
+        name: 'Multi-Tagging + Min 4-Ply Rule + Set (+1 Max) Deduplication',
+        pass: !funnelGame.skipped && funnelGame.themes.length >= 2 && uniqueCheck && allGte4Ply,
+        detail: `Themes detected: [${funnelGame.themes.join(', ')}], all >= 4 ply: ${allGte4Ply}`
+      });
+
+      // Test 8: BinaryHeap Priority Queue Ordering (Max-Heap & Min-Heap)
+      const maxH = new BinaryHeap((a, b) => a - b);
+      [3, 19, 7, 42, 11].forEach((n) => maxH.push(n));
+      const minH = new BinaryHeap((a, b) => b - a);
+      [1.5, -3.5, 0.0, -1.0, -5.5].forEach((n) => minH.push(n));
+      results.push({
+        id: 'heap-pq',
+        name: 'BinaryHeap Priority Queue (Max-Heap & Min-Heap)',
+        pass: maxH.peek() === 42 && minH.peek() === -5.5,
+        detail: `Max-Heap root=${maxH.peek()} (expected 42), Min-Heap root=${minH.peek()} (expected -5.5)`
+      });
+
+      return results;
+    }
+
+    // =========================================================================
+    // 8. APPLICATION STATE & UI RENDERING
+    // =========================================================================
+    function getHubTargetOrigin() {
+      return window.location.origin === 'null' ? '*' : window.location.origin;
+    }
+
+    function getInitialLang() {
+      try {
+        return localStorage.getItem('chess_hub_lang') === 'tr' ? 'tr' : 'en';
+      } catch (e) {
+        return 'en';
+      }
+    }
+
+    function getSavedHubUsername() {
+      try {
+        const val = localStorage.getItem('chess_hub_username');
+        return typeof val === 'string' ? val.trim() : '';
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function postLangChanged(lang) {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'chess-hub:lang-changed', lang }, getHubTargetOrigin());
+      }
+    }
+
+    function saveAndPostUsername(username) {
+      const clean = (username || '').trim();
+      if (!clean) return;
+      try {
+        localStorage.setItem('chess_hub_username', clean);
+      } catch (e) {
+        // Ignore storage access errors in restricted contexts
+      }
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'chess-hub:username-changed', username: clean }, getHubTargetOrigin());
+      }
+    }
+
+    function postModuleSummary(agg) {
+      if (!window.parent || window.parent === window || !state.hasResults || !state.username) return;
+      const strongest = agg.bestScore || agg.mostEntered || null;
+      const leak = agg.biggestWeakSpot || null;
+      const summary = {
+        username: state.username,
+        gamesCount: state.analyzedGames.length,
+        strongestTheme: strongest ? THEME_DEFS[strongest.key][state.lang] : '',
+        strongestRate: strongest ? `${Math.round(strongest.scorePct)}%` : '',
+        biggestLeak: leak ? THEME_DEFS[leak.key][state.lang] : '',
+        leakDetail: leak ? `${formatSignedImpact(leak.pointImpact)} pts` : ''
+      };
+      window.parent.postMessage(
+        {
+          type: 'chess-hub:module-summary',
+          moduleId: 'endgame',
+          username: state.username,
+          summary
+        },
+        getHubTargetOrigin()
+      );
+    }
+
+    function setLanguage(lang, notifyParent = true) {
+      if (lang !== 'en' && lang !== 'tr') return;
+      state.lang = lang;
+      document.documentElement.lang = lang;
+      if (notifyParent) {
+        try {
+          localStorage.setItem('chess_hub_lang', lang);
+        } catch (e) {
+          // Ignore storage access errors in restricted contexts
+        }
+        postLangChanged(lang);
+      }
+      applyStaticLabels();
+      if (state.hasResults) {
+        renderDashboard();
+      }
+    }
+
+    const state = {
+      lang: getInitialLang(),
+      mode: 'live',
+      hasResults: false,
+      username: '',
+      gameLimit: 100,
+      minGames: 5,
+      sortKey: 'games',
+      sortDir: 'desc',
+      expandedThemes: new Set(),
+      analyzedGames: [],
+      skippedTotal: 0,
+      hardStoppedTotal: 0,
+      isLoading: false
+    };
+
+    function t(key, vars = {}) {
+      let str = (I18N[state.lang] && I18N[state.lang][key]) || I18N.en[key] || key;
+      Object.keys(vars).forEach((k) => {
+        str = str.replaceAll(`{${k}}`, String(vars[k]));
+      });
+      return str;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatSignedImpact(val) {
+      if (Math.abs(val) < 0.05) return '0.0';
+      return (val > 0 ? '+' : '') + val.toFixed(1);
+    }
+
+    function updateSliderVisual(sliderEl, valueEl) {
+      const min = parseFloat(sliderEl.min) || 0;
+      const max = parseFloat(sliderEl.max) || 100;
+      const val = parseFloat(sliderEl.value) || min;
+      const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+      sliderEl.style.background = `linear-gradient(90deg, #7c83ff 0%, #8f7bff ${pct}%, #232946 ${pct}%, #232946 100%)`;
+      if (valueEl) valueEl.textContent = String(Math.round(val));
+    }
+
+    function showError(msg) {
+      const banner = document.getElementById('errorBanner');
+      document.getElementById('errorText').textContent = msg;
+      banner.classList.remove('hidden');
+    }
+
+    function hideError() {
+      document.getElementById('errorBanner').classList.add('hidden');
+    }
+
+    function setProgress(visible, pct = 0, text = '') {
+      const wrap = document.getElementById('progressWrap');
+      if (!visible) {
+        wrap.classList.add('hidden');
+        return;
+      }
+      wrap.classList.remove('hidden');
+      document.getElementById('progressBar').style.width = `${pct}%`;
+      document.getElementById('progressText').textContent = text;
+    }
+
+    function applyStaticLabels() {
+      document.documentElement.lang = state.lang;
+      document.getElementById('appTitle').textContent = t('title');
+      document.getElementById('appSubtitle').textContent = t('subtitle');
+      document.getElementById('labelUsername').textContent = t('username');
+      document.getElementById('usernameInput').placeholder = t('usernamePlaceholder');
+      document.getElementById('labelGameLimit').textContent = t('gameLimit');
+      document.getElementById('labelMinGames').textContent = t('minGames');
+      document.getElementById('tooltipGameLimit').textContent = t('tooltipGameLimit');
+      document.getElementById('tooltipMinGames').textContent = t('tooltipMinGames');
+      document.getElementById('analyzeBtnText').textContent = state.isLoading ? t('analyzing') : t('analyze');
+
+      document.getElementById('cardMostLabel').textContent = t('mostEntered');
+      document.getElementById('cardBestLabel').textContent = t('bestScore');
+      document.getElementById('cardWeakLabel').textContent = t('biggestWeakSpot');
+      document.getElementById('tooltipBest').textContent = t('tooltipBest');
+      document.getElementById('tooltipWeak').textContent = t('tooltipWeak');
+
+      document.getElementById('colTheme').textContent = t('colTheme');
+      document.getElementById('colGames').textContent = t('colGames');
+      document.getElementById('colResults').textContent = t('colResults');
+      document.getElementById('colImpact').textContent = t('colImpact');
+      document.getElementById('colAvgMoves').textContent = t('colAvgMoves');
+      document.getElementById('disclaimerText').textContent = t('disclaimer');
+
+      const trBtn = document.getElementById('langTrBtn');
+      const enBtn = document.getElementById('langEnBtn');
+      trBtn.classList.toggle('active-purple', state.lang === 'tr');
+      enBtn.classList.toggle('active-purple', state.lang === 'en');
+
+      updateSliderVisual(
+        document.getElementById('gameLimitInput'),
+        document.getElementById('gameLimitValue')
+      );
+      updateSliderVisual(
+        document.getElementById('minGamesInput'),
+        document.getElementById('minGamesValue')
+      );
+    }
+
+    function renderDashboard() {
+      applyStaticLabels();
+
+      const resultsContainer = document.getElementById('resultsContainer');
+      if (!state.hasResults) {
+        resultsContainer.classList.add('hidden');
+        return;
+      }
+      resultsContainer.classList.remove('hidden');
+
+      const agg = aggregateEndgameStats(
+        state.analyzedGames,
+        { side: 'all', timeClass: 'all' },
+        state.minGames
+      );
+
+      // Status line
+      const statusHtml = `
+        <span>${escapeHtml(t('statusLine', {
+          user: state.username,
+          total: state.analyzedGames.length,
+          endgameCount: agg.gamesReachingEndgame,
+          skipped: state.skippedTotal
+        }))}</span>
+      `;
+      document.getElementById('statusSummaryLine').innerHTML = statusHtml;
+
+      // Summary Card 1: Most Entered
+      const most = agg.mostEntered;
+      if (most) {
+        const name = THEME_DEFS[most.key][state.lang];
+        document.getElementById('cardMostIcon').innerHTML = getThemeIconSvg(most.key, 18);
+        document.getElementById('cardMostTitle').textContent = name;
+        document.getElementById('cardMostMeta').textContent =
+          `${most.games} ${t('gamesWord')} (${most.appearancePct.toFixed(0)}%)`;
+      } else {
+        document.getElementById('cardMostIcon').innerHTML = getThemeIconSvg('pawn', 18);
+        document.getElementById('cardMostTitle').textContent = '—';
+        document.getElementById('cardMostMeta').textContent = t('noDataRow');
+      }
+
+      // Summary Card 2: Best Score
+      const best = agg.bestScore;
+      if (best) {
+        const name = THEME_DEFS[best.key][state.lang];
+        document.getElementById('cardBestIcon').innerHTML = getThemeIconSvg(best.key, 18);
+        document.getElementById('cardBestTitle').textContent = name;
+        document.getElementById('cardBestMeta').textContent =
+          `${t('scoreWord')} ${Math.round(best.scorePct)}% (${best.games} ${t('gamesWord')})`;
+      } else {
+        document.getElementById('cardBestIcon').innerHTML = getThemeIconSvg('rook', 18);
+        document.getElementById('cardBestTitle').textContent = '—';
+        document.getElementById('cardBestMeta').textContent = t('noQualifying', { min: state.minGames });
+      }
+
+      // Summary Card 3: Biggest Weak Spot
+      const weak = agg.biggestWeakSpot;
+      if (weak) {
+        const name = THEME_DEFS[weak.key][state.lang];
+        document.getElementById('cardWeakIcon').innerHTML = getThemeIconSvg(weak.key, 18);
+        document.getElementById('cardWeakTitle').textContent = name;
+        document.getElementById('cardWeakMeta').innerHTML =
+          `<span class="text-rose-300 font-medium">${formatSignedImpact(weak.pointImpact)}</span> ${escapeHtml(t('pointsLost'))} (${weak.games} ${escapeHtml(t('gamesWord'))})`;
+      } else {
+        document.getElementById('cardWeakIcon').innerHTML = getThemeIconSvg('opposite_color_bishop', 18);
+        document.getElementById('cardWeakTitle').textContent = '—';
+        document.getElementById('cardWeakMeta').textContent = t('noWeakSpot', { min: state.minGames });
+      }
+
+      // Sort table rows
+      const sortedRows = agg.rows.slice().sort((a, b) => {
+        const dir = state.sortDir === 'asc' ? 1 : -1;
+        if (state.sortKey === 'name') {
+          return THEME_DEFS[a.key][state.lang].localeCompare(THEME_DEFS[b.key][state.lang]) * dir;
+        }
+        return (a[state.sortKey] - b[state.sortKey]) * dir;
+      });
+
+      document.querySelectorAll('.sort-indicator').forEach((el) => {
+        const key = el.getAttribute('data-for');
+        el.textContent = key === state.sortKey ? (state.sortDir === 'desc' ? '▼' : '▲') : '';
+      });
+
+      const tbody = document.getElementById('endgameTableBody');
+      if (sortedRows.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" class="py-10 text-center text-slate-400 text-sm">
+              ${escapeHtml(t('noDataRow'))}
+            </td>
+          </tr>`;
+        return;
+      }
+
+      const wL = t('wShort');
+      const dL = t('dShort');
+      const lL = t('lShort');
+
+      let html = '';
+      for (const row of sortedRows) {
+        const def = THEME_DEFS[row.key];
+        const themeName = def[state.lang];
+        const themeDesc = state.lang === 'tr' ? def.descTr : def.descEn;
+        const isExpanded = state.expandedThemes.has(row.key);
+        const isWeakSpot = row.games >= state.minGames && row.pointImpact <= -0.5;
+        const impactColor =
+          row.pointImpact > 0.05 ? 'text-emerald-400' :
+          row.pointImpact < -0.05 ? 'text-rose-400' : 'text-slate-400';
+
+        html += `
+          <tr class="table-row cursor-pointer" data-theme-row="${row.key}">
+            <td class="py-3.5 pl-4 pr-3">
+              <div class="flex items-center gap-2.5">
+                <span class="text-slate-400 text-xs w-3 inline-block transition-transform ${isExpanded ? 'rotate-90 text-indigo-300' : ''}">▸</span>
+                <span class="piece-badge w-8 h-8 rounded-lg inline-flex items-center justify-center shrink-0" title="${escapeHtml(themeDesc)}">
+                  ${getThemeIconSvg(row.key, 17)}
+                </span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-semibold text-slate-100">${escapeHtml(themeName)}</span>
+                    ${isWeakSpot ? `<span class="weak-badge text-[11px] font-medium px-2 py-0.5 rounded-md">${escapeHtml(t('weakSpotBadge'))} ${formatSignedImpact(row.pointImpact)}</span>` : ''}
+                  </div>
+                  <div class="text-[11px] text-slate-400">${escapeHtml(themeDesc)}</div>
+                </div>
+              </div>
+            </td>
+            <td class="py-3.5 px-3 whitespace-nowrap">
+              <span class="font-bold text-white">${row.games}</span>
+              <span class="text-xs text-slate-400 ml-1">${Math.round(row.appearancePct)}%</span>
+            </td>
+            <td class="py-3.5 px-3">
+              <div class="progress-track w-40 sm:w-44">
+                <div style="width: ${row.winPct.toFixed(1)}%; background: var(--win-green);"></div>
+                <div style="width: ${row.drawPct.toFixed(1)}%; background: var(--draw-gray);"></div>
+                <div style="width: ${row.lossPct.toFixed(1)}%; background: var(--loss-red);"></div>
+              </div>
+              <div class="mt-1.5 flex items-center gap-2.5 text-[11px] font-medium">
+                <span class="text-emerald-400">${wL} ${Math.round(row.winPct)}%</span>
+                <span class="text-slate-400">${dL} ${Math.round(row.drawPct)}%</span>
+                <span class="text-rose-400">${lL} ${Math.round(row.lossPct)}%</span>
+              </div>
+            </td>
+            <td class="py-3.5 px-3 text-right font-semibold font-mono ${impactColor} whitespace-nowrap">
+              ${formatSignedImpact(row.pointImpact)}
+            </td>
+            <td class="py-3.5 pl-3 pr-5 text-right font-medium text-slate-200 whitespace-nowrap">
+              ${row.avgMoves.toFixed(1)}
+            </td>
+          </tr>
+        `;
+
+        if (isExpanded) {
+          const sampleHtml = row.sampleGames.map((sg) => {
+            const resClass =
+              sg.outcome === 'win' ? 'text-emerald-400 bg-emerald-400/10 border-emerald-400/30' :
+              sg.outcome === 'draw' ? 'text-slate-300 bg-slate-400/10 border-slate-400/30' :
+              'text-rose-400 bg-rose-400/10 border-rose-400/30';
+            const resText = sg.outcome === 'win' ? wL : sg.outcome === 'draw' ? dL : lL;
+            const linkEl = sg.url
+              ? `<a href="${escapeHtml(sg.url)}" target="_blank" rel="noopener noreferrer" class="text-indigo-300 hover:text-indigo-200 underline decoration-indigo-400/40">${escapeHtml(t('openGame'))}</a>`
+              : '';
+            return `
+              <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-slate-900/60 border border-slate-800/80 text-xs">
+                <div class="flex items-center gap-2">
+                  <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${resClass}">${resText}</span>
+                  <span class="text-slate-200 font-medium">vs ${escapeHtml(sg.opponent)}</span>
+                </div>
+                <div class="flex items-center gap-3 text-[11px]">
+                  <span class="font-mono text-indigo-300/90">${escapeHtml(sg.signature)}</span>
+                  <span class="text-slate-400">${sg.movesInTheme.toFixed(1)} ${escapeHtml(t('movesInTheme'))}</span>
+                  ${linkEl}
+                </div>
+              </div>
+            `;
+          }).join('');
+
+          html += `
+            <tr class="bg-slate-950/45 border-t border-slate-800/60">
+              <td colspan="5" class="px-5 py-3.5">
+                <div class="text-[11px] font-medium text-slate-400 mb-2">${escapeHtml(t('expandedHeader'))}</div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">${sampleHtml}</div>
+              </td>
+            </tr>
+          `;
+        }
+      }
+
+      tbody.innerHTML = html;
+      postModuleSummary(agg);
+    }
+
+    // =========================================================================
+    // 9. ANALYSIS PIPELINE RUNNERS (LIVE CHESS.COM & BUILT-IN SAMPLE)
+    // =========================================================================
+    async function processRawGames(rawGames, username, preSkippedVariants = 0, mode = 'live') {
+      const userLower = username.trim().toLowerCase();
+      const analyzed = [];
+      let skipped = preSkippedVariants;
+      let hardStopped = 0;
+
+      const chunkSize = 15;
+      for (let i = 0; i < rawGames.length; i += chunkSize) {
+        const slice = rawGames.slice(i, i + chunkSize);
+        for (const g of slice) {
+          const result = analyzeSingleGame(g, userLower);
+          if (result.skipped) {
+            skipped += 1;
+          } else {
+            analyzed.push(result);
+            if (result.hardStopped) hardStopped += 1;
+          }
+        }
+        const pct = Math.min(99, 60 + Math.round(((i + slice.length) / rawGames.length) * 39));
+        setProgress(true, pct, t('parsingGames', { done: Math.min(i + slice.length, rawGames.length), total: rawGames.length }));
+        await new Promise((r) => setTimeout(r, 0));
+      }
+
+      state.mode = mode;
+      state.hasResults = true;
+      state.username = username.trim();
+      state.analyzedGames = analyzed;
+      state.skippedTotal = skipped;
+      state.hardStoppedTotal = hardStopped;
+      state.expandedThemes.clear();
+      setProgress(false);
+      renderDashboard();
+    }
+
+    async function runLiveAnalysis() {
+      if (state.isLoading) return;
+      hideError();
+
+      const username = document.getElementById('usernameInput').value.trim();
+      const limitVal = parseInt(document.getElementById('gameLimitInput').value, 10);
+      const minVal = parseInt(document.getElementById('minGamesInput').value, 10);
+
+      if (!username) {
+        showError(t('errEmptyUser'));
+        return;
+      }
+
+      saveAndPostUsername(username);
+
+      state.gameLimit = Number.isFinite(limitVal) ? Math.max(20, Math.min(500, limitVal)) : 100;
+      state.minGames = Number.isFinite(minVal) ? Math.max(1, Math.min(30, minVal)) : 5;
+
+      state.isLoading = true;
+      document.getElementById('analyzeBtn').disabled = true;
+      applyStaticLabels();
+
+      try {
+        const { rawGames, skippedVariants } = await fetchChessComGames(
+          username,
+          state.gameLimit,
+          (pct, msgKey, vars) => setProgress(true, pct, t(msgKey, vars))
+        );
+        await processRawGames(rawGames, username, skippedVariants, 'live');
+      } catch (err) {
+        setProgress(false);
+        if (err.message === 'ERR_NOT_FOUND') showError(t('errNotFound', { user: username }));
+        else if (err.message === 'ERR_NO_GAMES') showError(t('errNoGames', { user: username }));
+        else if (err.message === 'ERR_RATE_LIMIT') showError(t('errRateLimit'));
+        else showError(t('errNetwork'));
+      } finally {
+        state.isLoading = false;
+        document.getElementById('analyzeBtn').disabled = false;
+        applyStaticLabels();
+      }
+    }
+
+    async function loadDemoDataset() {
+      hideError();
+      state.minGames = Math.max(1, parseInt(document.getElementById('minGamesInput').value, 10) || 5);
+      document.getElementById('usernameInput').value = 'hikaru';
+      const raw = buildSampleDataset();
+      await processRawGames(raw, 'hikaru', 0, 'demo');
+    }
+
+    // =========================================================================
+    // 10. EVENT LISTENERS & INITIALIZATION
+    // =========================================================================
+    document.getElementById('analyzeForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      runLiveAnalysis();
+    });
+
+    document.getElementById('gameLimitInput').addEventListener('input', (e) => {
+      state.gameLimit = parseInt(e.target.value, 10) || 100;
+      updateSliderVisual(e.target, document.getElementById('gameLimitValue'));
+    });
+
+    document.getElementById('minGamesInput').addEventListener('input', (e) => {
+      state.minGames = parseInt(e.target.value, 10) || 5;
+      updateSliderVisual(e.target, document.getElementById('minGamesValue'));
+      renderDashboard();
+    });
+
+    document.getElementById('langTrBtn').addEventListener('click', () => {
+      setLanguage('tr', true);
+    });
+
+    document.getElementById('langEnBtn').addEventListener('click', () => {
+      setLanguage('en', true);
+    });
+
+    window.addEventListener('message', (event) => {
+      const data = event.data;
+      if (!data) return;
+      if (data.type === 'chess-hub:set-lang') {
+        if (data.lang === 'en' || data.lang === 'tr') {
+          setLanguage(data.lang, false);
+        }
+      } else if (data.type === 'chess-hub:set-username') {
+        if (typeof data.username === 'string') {
+          const clean = data.username.trim();
+          const input = document.getElementById('usernameInput');
+          if (clean && input && document.activeElement !== input) {
+            input.value = clean;
+          }
+        }
+      }
+    });
+
+    document.querySelectorAll('th[data-sort]').forEach((th) => {
+      th.addEventListener('click', () => {
+        const key = th.getAttribute('data-sort');
+        if (state.sortKey === key) {
+          state.sortDir = state.sortDir === 'desc' ? 'asc' : 'desc';
+        } else {
+          state.sortKey = key;
+          state.sortDir = key === 'name' ? 'asc' : 'desc';
+        }
+        renderDashboard();
+      });
+    });
+
+    document.getElementById('endgameTableBody').addEventListener('click', (e) => {
+      if (e.target.closest('a')) return;
+      const rowEl = e.target.closest('tr[data-theme-row]');
+      if (!rowEl) return;
+      const key = rowEl.getAttribute('data-theme-row');
+      if (state.expandedThemes.has(key)) {
+        state.expandedThemes.delete(key);
+      } else {
+        state.expandedThemes.add(key);
+      }
+      renderDashboard();
+    });
+
+    document.getElementById('dismissErrorBtn').addEventListener('click', hideError);
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedUsername = getSavedHubUsername();
+      if (savedUsername) {
+        document.getElementById('usernameInput').value = savedUsername;
+      }
+      applyStaticLabels();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chess Opening Profile</title>
+<script>
+  try {
+    if (window.self !== window.top) document.documentElement.classList.add('is-embedded');
+  } catch (e) {
+    document.documentElement.classList.add('is-embedded');
+  }
+</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:wght@700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header class="hero">
+    <div class="hero-top">
+      <h1 id="hero-title">Chess Opening Profile</h1>
+      <div class="seg seg-lang" id="lang" role="group" aria-label="Language / Dil">
+        <button type="button" data-lang="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang="tr" aria-pressed="false">TR</button>
+      </div>
+    </div>
+    <p id="hero-subtitle">Enter your Chess.com username to see which openings earn points and which ones cost you.</p>
+  </header>
+
+  <form id="form" class="card">
+    <label class="user-field"><span id="label-user">Username</span>
+      <input id="user" placeholder="e.g. hikaru" required autocomplete="off" spellcheck="false">
+    </label>
+    <label class="range-field">
+      <span class="range-head">
+        <span class="range-label">
+          <span id="label-limit">Game limit</span>
+          <button type="button" id="tip-limit" class="info-tip" data-tip="Sets how many eligible recent games are fetched and analyzed from Chess.com. Click Analyze to apply changes." aria-label="Sets how many eligible recent games are fetched and analyzed from Chess.com. Click Analyze to apply changes.">i</button>
+        </span>
+        <strong id="limit-val" class="range-val">300</strong>
+      </span>
+      <input id="limit" class="range-slider" type="range" value="300" min="50" max="1000" step="50">
+    </label>
+    <label class="range-field">
+      <span class="range-head">
+        <span class="range-label">
+          <span id="label-min">Min games</span>
+          <button type="button" id="tip-min" class="info-tip" data-tip="Sets the minimum games needed for an opening to qualify for Best score and Biggest weak spot. Updates results instantly." aria-label="Sets the minimum games needed for an opening to qualify for Best score and Biggest weak spot. Updates results instantly.">i</button>
+        </span>
+        <strong id="min-val" class="range-val">10</strong>
+      </span>
+      <input id="min" class="range-slider" type="range" value="10" min="1" max="100" step="1">
+    </label>
+    <button type="submit" id="submit-btn">Analyze</button>
+    <div id="loading-panel" class="loading-panel" hidden aria-live="polite">
+      <div class="loading-row">
+        <span class="spinner" aria-hidden="true"></span>
+        <div class="progress-track" role="progressbar" id="bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="progress-fill" id="bar-fill"></div>
+        </div>
+      </div>
+      <p id="loading-text" class="loading-text"></p>
+    </div>
+  </form>
+
+  <div class="filters">
+    <div class="seg seg-color" id="color" role="group" aria-label="Color filter">
+      <button type="button" data-v="white" aria-pressed="true">
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="#f7f7f5" stroke="#303445" stroke-width="1.5"/></svg>
+        <span id="btn-white">White</span>
+      </button>
+      <button type="button" data-v="black" aria-pressed="false">
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="#1c1f2b" stroke="#9ea6c2" stroke-width="1.5"/></svg>
+        <span id="btn-black">Black</span>
+      </button>
+    </div>
+
+    <div class="seg seg-move" id="first-move" role="group" aria-label="First move filter">
+      <button type="button" data-v="all" aria-pressed="true" id="btn-move-all">All</button>
+      <button type="button" data-v="e4" aria-pressed="false">1. e4</button>
+      <button type="button" data-v="d4" aria-pressed="false">1. d4</button>
+      <button type="button" data-v="other" aria-pressed="false" id="btn-move-other">Other</button>
+    </div>
+
+    <div class="seg seg-tc" id="tc" role="group" aria-label="Time control filter">
+      <button type="button" data-v="all" aria-pressed="true" id="btn-tc-all">All</button>
+      <button type="button" data-v="bullet" aria-pressed="false">
+        <svg class="icon icon-bullet" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5.5h5.2c2.5 0 4.6 1 5.8 2.5-1.2 1.5-3.3 2.5-5.8 2.5H2.5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Zm1.5 1.5v2h1v-2H4Z" fill="currentColor"/></svg>
+        Bullet
+      </button>
+      <button type="button" data-v="blitz" aria-pressed="false">
+        <svg class="icon icon-blitz" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.4 1.5 3.2 9h4.1l-.7 5.5L12.8 7H8.7l.7-5.5Z" fill="currentColor"/></svg>
+        Blitz
+      </button>
+      <button type="button" data-v="rapid" aria-pressed="false">
+        <svg class="icon icon-rapid" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 1.5h3v1.3H6.5V1.5Zm1.5 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Zm0 1.5a4 4 0 1 1 0 8 4 4 0 0 1 0-8Zm-.7 1.3v3l2.4 1.4.7-1.2-1.7-1V6.3H7.3Z" fill="currentColor"/></svg>
+        Rapid
+      </button>
+    </div>
+  </div>
+
+  <p id="status" role="status" aria-live="polite"></p>
+  <div id="baseline" class="baseline" hidden></div>
+
+  <section id="kpis" aria-label="Summary indicators"></section>
+  <div id="results"></div>
+</main>
+<footer id="footer-text">This tool is not officially affiliated with Chess.com. Data is processed in your browser directly from the Chess.com Public API.</footer>
+<script defer src="js/api.js"></script>
+<script defer src="js/analysis.js"></script>
+<script defer src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+{
+  "manifest_version": 3,
+  "name": "Chess Hub",
+  "version": "1.2.0",
+  "description": "Floating Grammarly-style right-edge tab that opens Chess Hub in a spacious overlay drawer on Chess.com and Lichess home and profile pages.",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://www.chess.com/*",
+    "https://lichess.org/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.chess.com/*",
+        "https://lichess.org/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "drawer_frame.html",
+        "drawer_frame.js",
+        "drawer_frame.css",
+        "icons/icon16.png",
+        "icons/icon48.png",
+        "icons/icon128.png"
+      ],
+      "matches": [
+        "https://www.chess.com/*",
+        "https://lichess.org/*"
+      ]
+    }
+  ],
+  "action": {
+    "default_title": "Toggle Chess Hub",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
