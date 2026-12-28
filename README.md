@@ -1,4 +1,4 @@
-# Chess Hub
+# [Chess Hub](https://ahmetakif-dev.github.io/chess-hub/#/)
 
 A unified, zero-backend chess analytics suite hosted on **GitHub Pages**. Chess Hub brings three focused browser-based analysis tools together behind one dark glassmorphic interface with instant switching and synchronized English / Turkish (`EN / TR`) language support.
 
