@@ -155,7 +155,7 @@ header::after {
 
 .form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(235px, 100%), 1fr));
   gap: 12px;
   align-items: end;
 }
@@ -229,6 +229,8 @@ input:focus, select:focus {
   position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
+  width: 100%;
+  overflow: hidden;
   padding: 4px;
   border-radius: 10px;
   background: var(--surface-strong);
@@ -260,7 +262,8 @@ input:focus, select:focus {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 8px 10px;
+  min-width: 0;
+  padding: 8px 6px;
   border: none;
   border-radius: 7px;
   background: transparent;
