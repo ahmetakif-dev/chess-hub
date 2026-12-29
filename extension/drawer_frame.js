@@ -222,8 +222,44 @@ function postToHost(message) {
   }
 }
 
+function onHubIframeLoad() {
+  if (state.context && state.context.allowed && state.context.username) {
+    postUsernameToHub(state.context.username);
+  }
+}
+
+function ensureHubIframePolicy(needsCredentialless) {
+  const current = els.hubIframe;
+  if (!current || current.hasAttribute("credentialless") === needsCredentialless) {
+    return;
+  }
+
+  const nextFrame = document.createElement("iframe");
+  nextFrame.id = "hub-iframe";
+  nextFrame.className = "hub-frame";
+  nextFrame.title = "Chess Hub";
+  nextFrame.allow = "clipboard-write";
+  nextFrame.referrerPolicy = "no-referrer-when-downgrade";
+
+  if (needsCredentialless) {
+    // Bypass Lichess's COEP: require-corp header without requiring CORP headers from GitHub Pages.
+    nextFrame.credentialless = true;
+    nextFrame.setAttribute("credentialless", "");
+  }
+
+  nextFrame.addEventListener("load", onHubIframeLoad);
+  current.replaceWith(nextFrame);
+  els.hubIframe = nextFrame;
+}
+
 function loadFrame(options = {}) {
   const force = Boolean(options.force);
+  const needsCredentialless = Boolean(
+    window.crossOriginIsolated ||
+      (state.context && state.context.platform === "lichess")
+  );
+  ensureHubIframePolicy(needsCredentialless);
+
   const username =
     state.context && state.context.allowed ? state.context.username : null;
   const target = buildFrameUrl(state.hubUrl, username);
@@ -351,11 +387,7 @@ function bindEvents() {
 
   els.settingsForm.addEventListener("submit", handleSaveSettings);
 
-  els.hubIframe.addEventListener("load", () => {
-    if (state.context && state.context.allowed && state.context.username) {
-      postUsernameToHub(state.context.username);
-    }
-  });
+  els.hubIframe.addEventListener("load", onHubIframeLoad);
 
   window.addEventListener("message", async (event) => {
     const data = event.data;

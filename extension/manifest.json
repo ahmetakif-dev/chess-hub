@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Chess Hub",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Floating Grammarly-style right-edge tab that opens Chess Hub in a spacious overlay drawer on Chess.com and Lichess home and profile pages.",
   "permissions": ["storage"],
   "host_permissions": [

@@ -36,7 +36,7 @@ A unified, zero-backend chess analytics suite hosted on **GitHub Pages**. Chess 
 - Chess Hub includes an optional Manifest V3 companion extension for **Chrome, Opera, Edge, and Brave**.
 - Adds a floating right-edge tab on **Chess.com** and **Lichess** home/profile pages to open Chess Hub in a sleek slide-out drawer with your profile username pre-filled.
 - **Fair-Play Lock:** Automatically disables and hides the drawer during live games and puzzles.
-- Download the packaged archive directly from the **Extension / Eklenti** button on the Hub landing page (or `./downloads/chess-hub-extension-v1.2.0.zip`):
+- Download the packaged archive directly from the **Extension / Eklenti** button on the Hub landing page (or `./downloads/chess-hub-extension-v1.2.1.zip`):
   1. Download and extract the ZIP archive.
   2. Open `chrome://extensions` (`opera://extensions` or `edge://extensions`) and enable **Developer mode**.
   3. Click **Load unpacked** and select the extracted folder.
@@ -72,7 +72,7 @@ chess-hub/
 ├── hub.css                     # Shared dark glassmorphic theme & smooth transitions
 ├── hub.js                      # Hash router, lazy iframe loader, bridges, summary PNG
 ├── downloads/
-│   └── chess-hub-extension-v1.2.0.zip
+│   └── chess-hub-extension-v1.2.1.zip
 ├── extension/                  # Manifest V3 companion browser extension source
 └── modules/
     ├── opening/                # Isolated Opening Profile module
